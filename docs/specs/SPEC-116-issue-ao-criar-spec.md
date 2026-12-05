@@ -13,9 +13,11 @@ depende-de: []
 
 ## Objetivo
 
-Quando a pessoa cria uma spec, o Promptorium pode abrir a issue dela sozinho, no GitHub ou no GitLab, conforme o projeto configurar. A issue já sai com o milestone da versão, as labels do projeto e as telas do canvas. Se a spec mudar, o app pode atualizar o corpo da issue.
+Quando a pessoa cria uma spec, o Promptorium pode abrir a issue dela sozinho, no GitHub ou no GitLab, conforme o projeto configurar. A issue segue o formato que o projeto já usa à mão: resumo, link do arquivo da spec, requisitos agrupados, decisões e perguntas em aberto, tarefas e a seção `## Telas`, no milestone da versão e com as labels do projeto. Quando a spec muda, o app pode atualizar o corpo.
 
-Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só para o GitHub, e ele cria a issue sem milestone e sem telas. Na prática, quem cuida do projeto abre a issue à mão depois de cada spec, põe o milestone, cola os PNGs do mock e volta para atualizar quando a spec muda. No GitLab, nada disso existe no app: importar issues, `Closes #N` e o estado da issue dependem do `gh`.
+Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só para o GitHub, e ele cria a issue com o objetivo e um checklist, sem milestone e sem telas. Na prática, quem cuida do projeto abre a issue à mão depois de cada spec, põe o milestone, commita os PNGs do mock, cola as URLs fixadas no SHA e volta para trocar a seção `## Telas` quando o mock muda. No GitLab, nada disso existe no app: importar issues, `Closes #N` e o estado da issue dependem do `gh`.
+
+As telas não podem depender de uma ferramenta de desenho. O Claude Design (canvas) sai de uso em 14/12/2026. O que vale é o que está no repositório, em `docs/mockups/spec-NNN/`: PNGs, as telas HTML do Protótipo do próprio app (SPEC-022) e HTMLs exportados de qualquer ferramenta. O app transforma cada HTML num PNG para a issue.
 
 ### Exemplo
 
@@ -46,29 +48,47 @@ Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só 
 
 ### O que a issue leva
 
-- R7 · **Corpo.** O corpo da SPEC-074 (objetivo, requisitos como checklist e o caminho da spec), mais um link para a spec no repositório quando ela já está na branch remota.
+- R7 · **Corpo no formato do projeto.** O corpo é montado da spec, nesta ordem:
+  - o primeiro parágrafo do Objetivo;
+  - `Arquivo:` com o link do arquivo da spec no repositório (na branch da spec enquanto ela não chegou à branch padrão; depois, na branch padrão, R12);
+  - `## Requisitos`, com os grupos `###` da spec e a faixa de IDs de cada um (ex.: "**Gates (R11–R16):** …"), em vez de um checklist item por item;
+  - `## Decisões` com as decididas em uma linha cada, e `## Perguntas em aberto` quando houver;
+  - `## Tarefas` com T1…Tn em uma linha cada;
+  - `## Telas` (R10).
+
+  O texto vem do arquivo, sem IA. Uma seção vazia na spec não aparece na issue.
 - R8 · **Milestone da versão.** Com `issues.milestone-da-versao: true` (padrão), a issue vai para o milestone com o nome do `versao:` da spec. Se ele não existir, o app o cria. Spec sem `versao:` fica sem milestone.
-- R9 · **Labels.** `issues.labels` (lista) no `config.yml`, padrão vazio. Uma label que não existe no repositório é criada. A Configuração do projeto edita a lista.
-- R10 · **Telas.** Com `issues.telas: true` (padrão), os PNGs de `docs/mockups/spec-NNN/` entram numa seção `## Telas` do corpo, com a URL fixada no SHA do commit (raw do GitHub ou `/-/raw/` do GitLab). Só entram imagens que já estão num commit da branch remota. Se ainda não estão, a seção não aparece, e a sincronização (R11) as acrescenta quando chegarem ao remote.
+- R9 · **Labels.** `issues.labels` (lista) no `config.yml`, padrão `[enhancement]`. O `tipo:` da spec pode trocar a label (`correcao` → `bug`, por `issues.labels-por-tipo`). Uma label que não existe no repositório é criada. A Configuração do projeto edita as listas.
+- R10 · **Telas, de qualquer ferramenta.** Com `issues.telas: true` (padrão):
+  - **Quais:** as imagens e links da seção `## Telas` da spec, na ordem dela. Sem essa seção, os arquivos do primeiro nível de `docs/mockups/spec-NNN/` (`.png`, `.jpg`, `.webp`, `.html`), em ordem de nome. Subpastas (`canvas/`, `app/`, `e2e/`) só entram se a seção `## Telas` as citar.
+  - **PNG e JPG:** entram com a URL fixada no SHA do commit (`github.com/…/blob/<sha>/…?raw=true` ou `gitlab…/-/raw/<sha>/…`), com o título da tela em negrito acima.
+  - **HTML:** o app o renderiza com o Chrome headless do Protótipo (SPEC-022 R4), a 1440×900, carregando CSS e imagens relativos da mesma pasta. O PNG vai para `docs/mockups/spec-NNN/telas/<nome>.png` e entra na issue como imagem, com o link "ver o HTML" para o arquivo-fonte no mesmo SHA. Telas do Protótipo usam o rótulo dele ("R1 · Lista de prompts · B").
+  - **Commit:** os PNGs gerados são commitados na branch da spec ("docs(spec): SPEC-NNN telas para a issue") e enviados ao remote antes de entrar na issue, porque a URL precisa do SHA. Com `issues.commitar-telas: false`, o app não commita: só entram as imagens que já estão no remote, e o aviso diz quantas ficaram de fora.
+  - **Sem navegador:** os HTMLs entram só como link, com o aviso "Instale o Chrome ou o Chromium para as telas virarem imagem" (o mesmo da SPEC-022 R5).
+  - Ao trocar as telas, a seção `## Telas` da issue é substituída, nunca duplicada.
 
 ### Spec atualizada
 
-- R11 · **Atualizar o corpo, com opt-in.** Com `issues.atualizar-corpo: true` (padrão `false`), quando o arquivo de uma spec ligada muda e é salvo pelo app ou commitado, o app refaz o corpo da issue (R7, R10) e o atualiza. Se o corpo da issue foi editado à mão depois da última atualização do app, ele não sobrescreve: comenta "A spec mudou; o corpo da issue foi editado à mão, então não foi trocado" com o resumo das mudanças.
-- R12 · **Resumo das mudanças.** Cada atualização deixa um comentário curto com os requisitos novos, alterados e removidos, por ID (ex.: "Spec atualizada: R3 e R5 mudaram, R7 entrou"). Mudanças só de texto fora dos requisitos não comentam.
-- R13 · **Sem excesso.** A atualização espera 2 minutos sem novas mudanças antes de rodar (salvamentos seguidos viram uma atualização só) e nunca roda mais de uma vez por minuto por spec.
+- R11 · **Atualizar o corpo, com opt-in.** Com `issues.atualizar-corpo: true` (padrão `false`), quando o arquivo de uma spec ligada ou a pasta `docs/mockups/spec-NNN/` muda e é salvo pelo app ou commitado, o app refaz o corpo (R7, R10) e o atualiza. Se o corpo da issue foi editado à mão depois da última atualização do app, ele não sobrescreve: comenta "A spec mudou; o corpo da issue foi editado à mão, então não foi trocado" com o resumo das mudanças. Sem o opt-in, o cabeçalho da spec ligada ganha "Atualizar a issue", que faz o mesmo sob demanda.
+- R12 · **Link depois do merge.** Quando a spec chega à branch padrão (o PR com `Closes #N` foi mergeado), o link `Arquivo:` e as URLs de telas passam a apontar para a branch padrão e o SHA do merge, porque a branch da spec costuma ser apagada. Isso roda mesmo sem `atualizar-corpo`, já que só troca links.
+- R13 · **Resumo das mudanças.** Cada atualização deixa um comentário curto com os requisitos novos, alterados e removidos, por ID, e as telas novas ou trocadas (ex.: "Spec atualizada: R3 e R5 mudaram, R7 entrou; 2 telas novas"). Mudanças só de texto fora dos requisitos não comentam.
+- R14 · **Sem excesso.** A atualização espera 2 minutos sem novas mudanças antes de rodar (salvamentos seguidos viram uma atualização só) e nunca roda mais de uma vez por minuto por spec.
 
 ## Decisões
 
 - P1 · **Disparo.** **Decidido (05/12):** configurável por projeto, com `automatico`, `perguntar` e `desligado`; padrão `perguntar`.
 - P2 · **GitLab.** **Decidido (05/12):** paridade com tudo o que a SPEC-074 faz no GitHub, pelo `glab`.
-- P3 · **Conteúdo.** **Decidido (05/12):** milestone da versão, labels configuráveis, telas do canvas e atualização do corpo quando a spec muda.
-- P4 · **Milestone que não existe.** Recomendação: criar. Alternativa: deixar sem milestone e avisar.
-- P5 · **Corpo editado à mão.** Recomendação: não sobrescrever e comentar (R11). Alternativa: sobrescrever sempre.
-- P6 · **Onde mora a configuração.** Recomendação: no `config.yml` (versionado, vale para o time), como o resto de `issues:`. Alternativa: preferência local do app.
+- P3 · **Conteúdo.** **Decidido (05/12):** milestone da versão, labels configuráveis, telas e atualização do corpo quando a spec muda.
+- P4 · **Formato do corpo.** **Decidido (05/12):** o formato das issues que o projeto já escreve à mão (R7), não o checklist da SPEC-074.
+- P5 · **Telas sem o Claude Design.** **Decidido (05/12):** a fonte é o repositório (`docs/mockups/spec-NNN/`), com PNG ou HTML de qualquer ferramenta; o app renderiza o HTML para PNG (R10). O canvas sai de uso em 14/12/2026.
+- P6 · **Milestone que não existe.** Recomendação: criar. Alternativa: deixar sem milestone e avisar.
+- P7 · **Corpo editado à mão.** Recomendação: não sobrescrever e comentar (R11). Alternativa: sobrescrever sempre.
+- P8 · **Onde mora a configuração.** Recomendação: no `config.yml` (versionado, vale para o time), como o resto de `issues:`. Alternativa: preferência local do app.
+- P9 · **Commitar os PNGs gerados.** Recomendação: sim, na branch da spec, porque a URL fixada no SHA precisa do arquivo no remote (R10). Alternativa: anexar como upload da hospedagem; o GitLab aceita pela API, mas o GitHub não tem API de anexo de issue, então as duas hospedagens ficariam diferentes.
 
 ## Perguntas em aberto
 
-- P4, P5 e P6 aguardam confirmação.
+- P6 a P9 aguardam confirmação.
 
 ## Fora do escopo
 
@@ -81,17 +101,19 @@ Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só 
 
 - **Cliente:** `lib/core/git/issue_host.dart` com a interface `IssueHostClient` (criar, listar, ler estado em lote, editar corpo, comentar, garantir milestone e labels); `gh_issues.dart` vira `GithubIssues` e entra `glab_issues.dart` com `GitlabIssues`. `issue_availability.dart` passa a escolher o cliente pela hospedagem.
 - **Criação:** `issue_create.dart` ganha `createIssueForNewSpec` (modo, milestone, labels, telas) e é chamado depois do `_create()` de `lib/features/specs/new_spec_view.dart` e dos outros caminhos que criam spec.
-- **Corpo:** `issueBodyFromSpec` ganha as telas e o link; um marcador oculto `<!-- promptorium:spec SPEC-NNN sha=... -->` guarda o hash do último corpo gravado pelo app, para detectar edição manual (R11).
+- **Corpo:** `issueBodyFromSpec` passa a montar o formato de R7 a partir do `SpecDocument` (grupos `###`, faixas de IDs, decisões, tarefas); um marcador oculto `<!-- promptorium:spec SPEC-NNN sha=... -->` guarda o hash do último corpo gravado pelo app, para detectar edição manual (R11).
+- **Telas:** `lib/features/issues/issue_screens.dart` lista as telas (seção `## Telas` ou a pasta), renderiza os HTMLs com o `PrototypeThumbnails` (SPEC-022) a 1440×900 em `docs/mockups/spec-NNN/telas/` e monta as URLs fixadas no SHA para cada hospedagem.
+- **Editar o corpo:** no GitHub pelo `gh api -X PATCH repos/…/issues/N -F body=@arquivo`, porque o `gh issue edit` falha em repositórios com Projects classic; no GitLab pelo `glab issue update`.
 - **Sincronização:** `lib/features/issues/issue_sync.dart`, disparado pelo salvamento da spec e pelo watcher de arquivos, com debounce (R13).
-- **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `telas` e `atualizar-corpo`; a seção Issues da Configuração do projeto mostra os campos.
-- **Mock:** canvas no Claude Design com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, e o comentário de atualização. Fica em `docs/mockups/spec-116/` depois de validado.
+- **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas` e `atualizar-corpo`; a seção Issues da Configuração do projeto mostra os campos.
+- **Mock:** feito no Protótipo do próprio app (SPEC-022), como HTML em `docs/mockups/spec-116/` (`R5-nova-spec-perguntar.html`, `R6-cabecalho-estados.html`, `R4-configuracao-issues.html`, `R7-issue-github.html`, `R7-issue-gitlab.html`, `R13-comentario-atualizacao.html`), já sem o Claude Design. Os PNGs desses HTMLs são o primeiro uso de R10.
 
 ## Tarefas
 
 - T1 · **Cliente GitLab e interface** (R1–R3): `IssueHostClient`, `GitlabIssues` pelo `glab`, diagnóstico sem o caso "GitLab ainda não", import, estado, `Closes #N` no MR e comentário. Verificar: testes dos dois clientes com `run` falso e da disponibilidade.
 - T2 · **Configuração e Nova spec** (R4–R6): chaves novas no `config.yml`, seção Issues, caixa e resumo no rodapé, criação em segundo plano e aviso de falha. Verificar: testes do config, de widget da Nova spec nos três modos e da falha.
-- T3 · **Milestone, labels e telas** (R7–R10). Verificar: testes de montagem do corpo, das URLs fixadas no SHA (GitHub e GitLab) e da criação de milestone e label.
-- T4 · **Sincronização** (R11–R13). Verificar: testes do debounce, da detecção de edição manual e do resumo por ID.
+- T3 · **Corpo, milestone, labels e telas** (R7–R10). Verificar: testes de montagem do corpo no formato do projeto (com a SPEC-115 como fixture), da escolha das telas (seção `## Telas` e pasta), da renderização de HTML com CSS relativo, das URLs fixadas no SHA (GitHub e GitLab) e da criação de milestone e label.
+- T4 · **Sincronização** (R11–R14). Verificar: testes do debounce, da detecção de edição manual, da troca de links depois do merge e do resumo por ID.
 - T5 · **Ponta a ponta** no app compilado, com um repositório de teste no GitHub e outro no GitLab, e o guia de uso. Verificar: prints e relatório.
 
 ## Critérios de aceite
@@ -99,6 +121,8 @@ Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só 
 - [ ] Em `perguntar`, a Nova spec mostra a caixa marcada; criar a spec cria a issue e grava `issue: N`.
 - [ ] Em `automatico`, a issue é criada sem pergunta; em `desligado`, nada muda.
 - [ ] Num repositório GitLab, criar, importar, `Closes #N` no MR e estado fechado funcionam como no GitHub.
-- [ ] A issue sai no milestone da versão (criado se faltava), com as labels do projeto e as telas fixadas no SHA.
+- [ ] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
+- [ ] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
+- [ ] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
 - [ ] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
 - [ ] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
