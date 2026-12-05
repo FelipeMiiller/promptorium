@@ -1,6 +1,6 @@
 ---
 id: SPEC-115
-status: rascunho
+status: aprovada
 versao: 0.29.0
 tipo: recurso
 issue: 463
