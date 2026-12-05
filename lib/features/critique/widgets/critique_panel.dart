@@ -7,6 +7,7 @@ import '../critique_models.dart';
 import '../critique_state.dart';
 import 'critique_badge.dart';
 import 'critique_button.dart';
+import 'critique_risk_actions.dart';
 
 /// Ações de um risco (R6, T5): "Registrar como débito" e "Como decisão".
 typedef CritiqueRiskActionsBuilder = Widget Function(
@@ -58,7 +59,23 @@ class CritiquePanel extends StatelessWidget {
 
   /// O link de "Só a base do app" para a tela da base (R10, R16).
   final VoidCallback? onOpenKnowledgeBase;
+
+  /// Ações de cada risco. Null = o padrão (R6): "Registrar como débito" e
+  /// "Registrar como decisão pendente" ([CritiqueRiskActions]), quando a
+  /// crítica pronta veio de um pedido e está guardada.
   final CritiqueRiskActionsBuilder? riskActions;
+
+  CritiqueRiskActionsBuilder? get _riskActions =>
+      riskActions ??
+      (CritiqueRiskActions.available(state)
+          ? (context, option, i, risk) => CritiqueRiskActions(
+              key: ValueKey('critique-risk-actions-${option.key}-$i'),
+              state: state,
+              option: option,
+              riskIndex: i,
+              risk: risk,
+            )
+          : null);
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +192,7 @@ class CritiquePanel extends StatelessWidget {
         _OptionSection(
           key: ValueKey('critique-option-${o.key}'),
           option: o,
-          riskActions: riskActions,
+          riskActions: _riskActions,
         ),
       if (optionKey != null && options.isEmpty)
         const Text(
