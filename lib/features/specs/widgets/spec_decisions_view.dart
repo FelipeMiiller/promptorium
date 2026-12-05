@@ -946,11 +946,16 @@ class _DecidedCard extends StatelessWidget {
                 ),
                 if (action != null) ...[
                   const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: action,
-                  ),
+                  // A falha quebra em linhas: dentro do FittedBox o Wrap
+                  // ficava numa linha só, encolhida até ficar ilegível.
+                  if (s?.status == CritiqueStatus.failed)
+                    action
+                  else
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: action,
+                    ),
                 ],
               ],
             ),

@@ -325,6 +325,34 @@ void main() {
       expect(badgeIn('spec-decision-option-P2-rec', 'grave'), findsOneWidget);
     });
 
+    testWidgets('decisão tomada que falha: o motivo legível, em linhas', (
+      tester,
+    ) async {
+      final p = await pumpView(tester);
+      p.runner.failure = const CritiqueFailure(
+        'Falha ao iniciar Codex · Sandbox do Codex indisponível nesta '
+        'máquina: ele só roda em worktree com acesso total (YOLO).',
+      );
+      await tap(tester, 'spec-decision-request-P1');
+      final text = find.descendant(
+        of: byKey('spec-decision-decided-P1'),
+        matching: find.textContaining('Não consegui criticar'),
+      );
+      expect(text, findsOneWidget);
+      // Sem escala: o texto mantém o tamanho e quebra dentro do cartão.
+      expect(
+        find.ancestor(of: text, matching: find.byType(FittedBox)),
+        findsNothing,
+      );
+      expect(
+        tester.getSize(text).width,
+        lessThanOrEqualTo(
+          tester.getSize(byKey('spec-decision-decided-P1')).width,
+        ),
+      );
+      expect(byKey('spec-decision-retry-P1'), findsOneWidget);
+    });
+
     testWidgets('só a base do app: o aviso com o link para a configuração', (
       tester,
     ) async {
