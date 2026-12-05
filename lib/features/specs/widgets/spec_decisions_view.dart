@@ -555,14 +555,18 @@ class _CountChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
         border: Border.all(color: color.withValues(alpha: 0.75)),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        '$n ${severity.label.toUpperCase()}',
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.5,
-          color: color,
+      // Sem `alignment` no Container: dentro do Wrap ele ocuparia a largura
+      // toda. O Center com widthFactor 1 só centraliza na altura.
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          '$n ${severity.label.toUpperCase()}',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+            color: color,
+          ),
         ),
       ),
     );

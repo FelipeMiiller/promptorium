@@ -232,6 +232,12 @@ void main() {
       expect(find.text('1 GRAVE'), findsOneWidget);
       expect(find.text('2 ATENÇÃO'), findsOneWidget);
       expect(find.text('1 OK'), findsOneWidget);
+      // Contagem é um selo do tamanho do texto, não uma faixa na largura
+      // toda do cartão.
+      expect(
+        tester.getSize(byKey('spec-decisions-count-grave')).width,
+        lessThan(tester.getSize(byKey('spec-decisions-overall')).width / 3),
+      );
 
       // O painel abre na recomendação da primeira pergunta.
       expect(byKey('spec-decisions-panel'), findsOneWidget);

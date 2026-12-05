@@ -235,18 +235,21 @@ class _RiskActionButton extends StatelessWidget {
         child: Container(
           height: 26,
           padding: const EdgeInsets.symmetric(horizontal: 9),
-          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: AppColors.surfaceRaisedSolid,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(color: fg.withValues(alpha: 0.55)),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: fg,
+          // Sem `alignment` no Container: no Wrap ele tomaria a linha toda.
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
             ),
           ),
         ),
