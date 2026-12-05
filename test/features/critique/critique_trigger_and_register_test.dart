@@ -285,6 +285,20 @@ void main() {
       expect(debt.origin, 'crítica · R3 da SPEC-031 · TS-04 YAGNI');
       expect(debt.reason, contains('opção 2'));
 
+      // Chave interna (Decisões da spec, plano): só o resumo da opção.
+      final rec = critiqueRiskDraft(
+        DebtKind.debt,
+        req,
+        const OptionCritique(
+          key: 'rec',
+          summary: 'Caso de uso',
+          severity: CritiqueSeverity.ok,
+        ),
+        risk,
+      );
+      expect(rec.reason, endsWith('na opção: Caso de uso'));
+      expect(rec.reason, isNot(contains('rec')));
+
       final dp = critiqueRiskDraft(DebtKind.decision, req, _option, risk);
       expect(dp.kind, DebtKind.decision);
       expect(dp.title, risk.text);

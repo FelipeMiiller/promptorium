@@ -187,6 +187,40 @@ void main() {
       );
     });
 
+    testWidgets('chave interna (rec, alt1) não aparece no título da opção', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const CritiquePanel(
+          state: CritiqueState(
+            status: CritiqueStatus.ready,
+            critique: ApproachCritique(
+              overall: '',
+              options: [
+                OptionCritique(
+                  key: 'rec',
+                  summary: 'Caso de uso',
+                  severity: CritiqueSeverity.ok,
+                ),
+                OptionCritique(
+                  key: 'R3',
+                  summary: 'Etapa da tela',
+                  severity: CritiqueSeverity.attention,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Caso de uso'), findsOneWidget);
+      expect(find.text('rec · Caso de uso'), findsNothing);
+      expect(find.text('R3 · Etapa da tela'), findsOneWidget);
+      expect(critiqueKeyIsLabel('2'), isTrue);
+      expect(critiqueKeyIsLabel('alt1'), isFalse);
+      expect(critiqueKeyIsLabel('plano'), isFalse);
+    });
+
     testWidgets('sem opção escolhida mostra todas; guardada no rodapé', (
       tester,
     ) async {

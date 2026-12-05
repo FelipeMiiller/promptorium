@@ -67,12 +67,13 @@ DebtDraft critiqueRiskDraft(
   ApproachCritique? critique,
 ]) {
   final summary = option.summary.isEmpty ? '' : ': ${option.summary}';
+  final number = critiqueKeyIsLabel(option.key) ? ' ${option.key}' : '';
   return DebtDraft(
     kind: kind,
     title: risk.text,
     reason: kind == DebtKind.debt
-        ? 'Risco apontado pela crítica de abordagem na opção '
-              '${option.key}$summary'
+        ? 'Risco apontado pela crítica de abordagem na opção'
+              '$number$summary'
         : '',
     origin: critiqueRiskOrigin(request, risk, option, critique),
   );

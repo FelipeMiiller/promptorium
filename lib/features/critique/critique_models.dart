@@ -344,3 +344,9 @@ class ApproachCritique {
     ],
   );
 }
+
+/// A chave da opção diz algo a quem lê: a tecla do modal (`1`–`4`) ou o ID
+/// de uma etapa (`R3`). `rec`, `alt1`, `decidida` e `plano` são internas e
+/// não aparecem na tela nem no texto do débito.
+bool critiqueKeyIsLabel(String key) =>
+    RegExp(r'^(?:\d+|[A-Z]{1,4}-?\d+)$').hasMatch(key);

@@ -291,7 +291,9 @@ class _OptionSection extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              '${option.key} · ${option.summary}',
+              critiqueKeyIsLabel(option.key)
+                  ? '${option.key} · ${option.summary}'
+                  : option.summary,
               style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
