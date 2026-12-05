@@ -93,6 +93,13 @@ enum ProviderKind {
     'Revisor automático',
     'Revisão da spec terminada',
     AppFlow.autoReview,
+  ),
+
+  /// SPEC-115 R4: the approach critique of the decision gates.
+  critique(
+    'Crítica de abordagem',
+    'Selos e análise das opções nos gates de decisão',
+    AppFlow.critique,
   );
 
   const ProviderKind(this.label, this.hint, this.flow);
@@ -107,8 +114,9 @@ enum ProviderKind {
   String get settingKey => 'agent.provider.kind.$name';
 
   /// Rows editable in this version: the others show their state (R9).
-  /// SPEC-101 R1 releases "Executar spec".
-  static const editable = {planner, runSpec};
+  /// SPEC-101 R1 releases "Executar spec"; SPEC-115 R4 "Crítica de
+  /// abordagem".
+  static const editable = {planner, runSpec, critique};
 }
 
 /// The [ProviderKind] of a structured flow.
@@ -116,6 +124,7 @@ ProviderKind providerKindOf(AppFlow flow) => switch (flow) {
   AppFlow.autoReview => ProviderKind.reviewer,
   AppFlow.runSpec => ProviderKind.runSpec,
   AppFlow.prompt || AppFlow.sessions => ProviderKind.sessions,
+  AppFlow.critique => ProviderKind.critique,
   _ => ProviderKind.planner,
 };
 

@@ -20,7 +20,12 @@ class StepPlanList extends StatelessWidget {
     this.codexBlocked,
     this.codexOffered = false,
     this.hasAgent = false,
+    this.badge,
   });
+
+  /// SPEC-115 R15: the critique's seal of a step (gravidade), after the
+  /// title; null = no seal.
+  final Widget Function(String step)? badge;
 
   /// The rules and the catalog of the Codex (SPEC-109 R9).
   final OrchestratorPrefs prefs;
@@ -57,6 +62,7 @@ class StepPlanList extends StatelessWidget {
           codexBlocked: codexBlocked,
           codexOffered: codexOffered,
           hasAgent: hasAgent,
+          badge: e.step == reviewStep ? null : badge?.call(e.step),
         ),
     ],
   );
@@ -70,8 +76,10 @@ class _PlanRow extends StatelessWidget {
     required this.codexBlocked,
     required this.codexOffered,
     required this.hasAgent,
+    this.badge,
   });
 
+  final Widget? badge;
   final OrchestratorPrefs prefs;
   final String? codexBlocked;
   final bool codexOffered;
@@ -146,6 +154,7 @@ class _PlanRow extends StatelessWidget {
               ],
             ),
           ),
+          if (badge case final b?) ...[const SizedBox(width: 8), b],
           if (e.userPicked) ...[
             const SizedBox(width: 8),
             Text(

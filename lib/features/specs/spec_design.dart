@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../cost/usage_ledger.dart';
 import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
+import '../critique/critique_contract.dart';
+import '../critique/critique_service.dart';
 import '../project/project_memory.dart';
 import '../project/project_plan.dart' show Roadmap;
 import 'spec_action.dart';
@@ -382,6 +384,56 @@ class SpecDesigner {
     if (stopped) throw const SpecActionCancelled();
     return r.data;
   }
+}
+
+/// Item do gate do plano (SPEC-115 R15): um por spec.
+const planCritiqueItemKey = 'plano';
+
+/// SPEC-115 R15 · A crítica do plano de [specText]: `## Plano` e `## Etapas`
+/// em `plan`, e cada etapa (requisito) como uma opção, com a chave = o id da
+/// etapa, para a crítica dar a gravidade de cada uma. Null sem `## Plano`.
+CritiqueRequest? planCritiqueRequest({
+  required CritiqueWorkspace workspace,
+  required int specId,
+  required String specCode,
+  required String specText,
+}) {
+  final doc = SpecDocument.parse(specText);
+  final design = doc.design;
+  if (design == null) return null;
+  final steps = doc.section('Etapas')?.trim();
+  final plans = doc.stepPlans;
+  return CritiqueRequest(
+    workspace: workspace,
+    gate: CritiqueGate.plan,
+    itemKey: planCritiqueItemKey,
+    title: 'Plano de $specCode antes de executar',
+    context:
+        'O plano da spec vai ser executado. Avalie a abordagem do plano e '
+        'aponte as etapas que ferem a base de conhecimento. Cada opção é uma '
+        'etapa do plano.',
+    options: [
+      for (final r in doc.requirements)
+        CritiqueOption(
+          key: r.id,
+          title: r.text,
+          detail: [
+            if (plans[r.id] case final p?) ...[
+              if (p.files.isNotEmpty) 'Arquivos: ${p.files.join(', ')}',
+              if (p.verify case final v?) 'Verificar: $v',
+            ],
+          ].join('\n'),
+        ),
+    ],
+    plan: [
+      '## Plano',
+      design,
+      if (steps != null && steps.isNotEmpty) ...['', '## Etapas', steps],
+    ].join('\n'),
+    specText: specText,
+    specId: specId,
+    specCode: specCode,
+  );
 }
 
 /// Slot of the design's provider line (SPEC-100 R10).

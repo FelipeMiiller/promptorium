@@ -17,6 +17,9 @@ enum SpecViewMode {
   edit('Editar', Icons.edit_outlined),
   split('Lado a lado', Icons.vertical_split_outlined),
   preview('Visualizar', Icons.visibility_outlined),
+
+  /// SPEC-115 R13: as perguntas em aberto e as decisões, com a crítica.
+  decisions('Decisões', Icons.fact_check_outlined),
   prototype('Protótipo', Icons.dashboard_outlined);
 
   const SpecViewMode(this.label, this.icon);

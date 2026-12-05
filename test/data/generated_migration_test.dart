@@ -1,7 +1,8 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/data/db/app_database.dart';
+import 'package:promptorium/data/repos/approach_critiques_repo.dart';
 import 'package:promptorium/data/repos/instruction_interviews_repo.dart';
 import 'package:promptorium/data/repos/review_comments_repo.dart';
 import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart';
@@ -617,4 +618,76 @@ void main() {
     );
     await db.close();
   });
+  test(
+    'v39 → v40 (SPEC-115 R5): approach_critiques is created empty, '
+    'one row per gate item, and goes with the workspace and the spec',
+    () async {
+      final schema = await verifier.schemaAt(39);
+      schema.rawDatabase
+        ..execute(
+          "INSERT INTO workspaces (id, path, name) VALUES (1, '/r', 'r')",
+        )
+        ..execute(
+          "INSERT INTO specs (id, workspace_id, code, title, path) "
+          "VALUES (1, 1, 'SPEC-031', 'x', 'specs/x.md')",
+        );
+      final db = AppDatabase(schema.newConnection());
+      await db.customStatement('PRAGMA foreign_keys = ON');
+      expect(await db.select(db.approachCritiques).get(), isEmpty);
+      final repo = ApproachCritiquesRepo(db);
+      Future<ApproachCritiqueRow> save(String hash, {int? specId = 1}) =>
+          repo.save(
+            workspaceId: 1,
+            specId: specId,
+            gate: 'stepDecision',
+            itemKey: 'R3',
+            inputHash: hash,
+            data: '{"overall":"x","options":[]}',
+            provider: 'claude',
+            model: 'sonnet',
+            tokens: 2400,
+          );
+      final first = await save('h1');
+      expect((first.tokens, first.model, first.specId), (2400, 'sonnet', 1));
+      // "Criticar de novo": replaces the row of the item, keeps createdAt.
+      final second = await save('h2');
+      expect(second.createdAt, first.createdAt);
+      expect(await db.select(db.approachCritiques).get(), hasLength(1));
+      expect(
+        await repo.byHash(
+          workspaceId: 1,
+          specId: 1,
+          gate: 'stepDecision',
+          itemKey: 'R3',
+          inputHash: 'h1',
+        ),
+        isNull,
+      );
+      expect(
+        (await repo.byHash(
+          workspaceId: 1,
+          specId: 1,
+          gate: 'stepDecision',
+          itemKey: 'R3',
+          inputHash: 'h2',
+        ))?.id,
+        second.id,
+      );
+      // Before the spec exists (mini planejamento): a separate row.
+      await save('h3', specId: null);
+      expect(await db.select(db.approachCritiques).get(), hasLength(2));
+      await (db.delete(db.specs)..where((s) => s.id.equals(1))).go();
+      expect(await db.select(db.approachCritiques).get(), hasLength(1));
+      await (db.delete(db.workspaces)..where((w) => w.id.equals(1))).go();
+      expect(await db.select(db.approachCritiques).get(), isEmpty);
+      expect(
+        (await db.customSelect('PRAGMA user_version').getSingle())
+            .data
+            .values
+            .single,
+        appSchemaVersion,
+      );
+      await db.close();
+    },
+  );
 }

@@ -26,6 +26,7 @@ import 'repos/spec_notes_repo.dart';
 import 'repos/spec_steps_repo.dart';
 import 'repos/debt_links_repo.dart';
 import 'repos/instruction_interviews_repo.dart';
+import 'repos/approach_critiques_repo.dart';
 import 'repos/spec_suggestions_repo.dart';
 import 'repos/specs_repo.dart';
 import 'repos/sprints_repo.dart';
@@ -94,6 +95,9 @@ final debtLinksRepoProvider = Provider(
 );
 final instructionInterviewsRepoProvider = Provider(
   (ref) => InstructionInterviewsRepo(ref.watch(appDatabaseProvider)),
+);
+final approachCritiquesRepoProvider = Provider(
+  (ref) => ApproachCritiquesRepo(ref.watch(appDatabaseProvider)),
 );
 final specSuggestionsRepoProvider = Provider(
   (ref) => SpecSuggestionsRepo(ref.watch(appDatabaseProvider)),

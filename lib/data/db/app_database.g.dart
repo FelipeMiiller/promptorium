@@ -22028,6 +22028,710 @@ class InstructionInterviewsCompanion
   }
 }
 
+class $ApproachCritiquesTable extends ApproachCritiques
+    with TableInfo<$ApproachCritiquesTable, ApproachCritiqueRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ApproachCritiquesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _specIdMeta = const VerificationMeta('specId');
+  @override
+  late final GeneratedColumn<int> specId = GeneratedColumn<int>(
+    'spec_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES specs (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _gateMeta = const VerificationMeta('gate');
+  @override
+  late final GeneratedColumn<String> gate = GeneratedColumn<String>(
+    'gate',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemKeyMeta = const VerificationMeta(
+    'itemKey',
+  );
+  @override
+  late final GeneratedColumn<String> itemKey = GeneratedColumn<String>(
+    'item_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _inputHashMeta = const VerificationMeta(
+    'inputHash',
+  );
+  @override
+  late final GeneratedColumn<String> inputHash = GeneratedColumn<String>(
+    'input_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tokensMeta = const VerificationMeta('tokens');
+  @override
+  late final GeneratedColumn<int> tokens = GeneratedColumn<int>(
+    'tokens',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    specId,
+    gate,
+    itemKey,
+    inputHash,
+    data,
+    provider,
+    model,
+    tokens,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'approach_critiques';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ApproachCritiqueRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('spec_id')) {
+      context.handle(
+        _specIdMeta,
+        specId.isAcceptableOrUnknown(data['spec_id']!, _specIdMeta),
+      );
+    }
+    if (data.containsKey('gate')) {
+      context.handle(
+        _gateMeta,
+        gate.isAcceptableOrUnknown(data['gate']!, _gateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_gateMeta);
+    }
+    if (data.containsKey('item_key')) {
+      context.handle(
+        _itemKeyMeta,
+        itemKey.isAcceptableOrUnknown(data['item_key']!, _itemKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemKeyMeta);
+    }
+    if (data.containsKey('input_hash')) {
+      context.handle(
+        _inputHashMeta,
+        inputHash.isAcceptableOrUnknown(data['input_hash']!, _inputHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_inputHashMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerMeta);
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('tokens')) {
+      context.handle(
+        _tokensMeta,
+        tokens.isAcceptableOrUnknown(data['tokens']!, _tokensMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ApproachCritiqueRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ApproachCritiqueRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      specId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}spec_id'],
+      ),
+      gate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gate'],
+      )!,
+      itemKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_key'],
+      )!,
+      inputHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}input_hash'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      ),
+      tokens: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tokens'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ApproachCritiquesTable createAlias(String alias) {
+    return $ApproachCritiquesTable(attachedDatabase, alias);
+  }
+}
+
+class ApproachCritiqueRow extends DataClass
+    implements Insertable<ApproachCritiqueRow> {
+  final int id;
+  final int workspaceId;
+
+  /// Spec of the gate; null before it exists (mini planejamento).
+  final int? specId;
+
+  /// `CritiqueGate.key` (`stepDecision`, `specDecisions`…).
+  final String gate;
+
+  /// Item of the gate, chosen by its screen (`R3`, `decisoes`, `plano`).
+  final String itemKey;
+
+  /// sha256 of the input (gate, item, options, spec and the knowledge base).
+  final String inputHash;
+
+  /// JSON of `ApproachCritique`.
+  final String data;
+
+  /// Who ran it: `claude` / `codex`, the model it reported and the tokens.
+  final String provider;
+  final String? model;
+  final int tokens;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ApproachCritiqueRow({
+    required this.id,
+    required this.workspaceId,
+    this.specId,
+    required this.gate,
+    required this.itemKey,
+    required this.inputHash,
+    required this.data,
+    required this.provider,
+    this.model,
+    required this.tokens,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    if (!nullToAbsent || specId != null) {
+      map['spec_id'] = Variable<int>(specId);
+    }
+    map['gate'] = Variable<String>(gate);
+    map['item_key'] = Variable<String>(itemKey);
+    map['input_hash'] = Variable<String>(inputHash);
+    map['data'] = Variable<String>(data);
+    map['provider'] = Variable<String>(provider);
+    if (!nullToAbsent || model != null) {
+      map['model'] = Variable<String>(model);
+    }
+    map['tokens'] = Variable<int>(tokens);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ApproachCritiquesCompanion toCompanion(bool nullToAbsent) {
+    return ApproachCritiquesCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      specId: specId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specId),
+      gate: Value(gate),
+      itemKey: Value(itemKey),
+      inputHash: Value(inputHash),
+      data: Value(data),
+      provider: Value(provider),
+      model: model == null && nullToAbsent
+          ? const Value.absent()
+          : Value(model),
+      tokens: Value(tokens),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ApproachCritiqueRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ApproachCritiqueRow(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      specId: serializer.fromJson<int?>(json['specId']),
+      gate: serializer.fromJson<String>(json['gate']),
+      itemKey: serializer.fromJson<String>(json['itemKey']),
+      inputHash: serializer.fromJson<String>(json['inputHash']),
+      data: serializer.fromJson<String>(json['data']),
+      provider: serializer.fromJson<String>(json['provider']),
+      model: serializer.fromJson<String?>(json['model']),
+      tokens: serializer.fromJson<int>(json['tokens']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'specId': serializer.toJson<int?>(specId),
+      'gate': serializer.toJson<String>(gate),
+      'itemKey': serializer.toJson<String>(itemKey),
+      'inputHash': serializer.toJson<String>(inputHash),
+      'data': serializer.toJson<String>(data),
+      'provider': serializer.toJson<String>(provider),
+      'model': serializer.toJson<String?>(model),
+      'tokens': serializer.toJson<int>(tokens),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ApproachCritiqueRow copyWith({
+    int? id,
+    int? workspaceId,
+    Value<int?> specId = const Value.absent(),
+    String? gate,
+    String? itemKey,
+    String? inputHash,
+    String? data,
+    String? provider,
+    Value<String?> model = const Value.absent(),
+    int? tokens,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => ApproachCritiqueRow(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    specId: specId.present ? specId.value : this.specId,
+    gate: gate ?? this.gate,
+    itemKey: itemKey ?? this.itemKey,
+    inputHash: inputHash ?? this.inputHash,
+    data: data ?? this.data,
+    provider: provider ?? this.provider,
+    model: model.present ? model.value : this.model,
+    tokens: tokens ?? this.tokens,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  ApproachCritiqueRow copyWithCompanion(ApproachCritiquesCompanion data) {
+    return ApproachCritiqueRow(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      specId: data.specId.present ? data.specId.value : this.specId,
+      gate: data.gate.present ? data.gate.value : this.gate,
+      itemKey: data.itemKey.present ? data.itemKey.value : this.itemKey,
+      inputHash: data.inputHash.present ? data.inputHash.value : this.inputHash,
+      data: data.data.present ? data.data.value : this.data,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      model: data.model.present ? data.model.value : this.model,
+      tokens: data.tokens.present ? data.tokens.value : this.tokens,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ApproachCritiqueRow(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('specId: $specId, ')
+          ..write('gate: $gate, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('inputHash: $inputHash, ')
+          ..write('data: $data, ')
+          ..write('provider: $provider, ')
+          ..write('model: $model, ')
+          ..write('tokens: $tokens, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    specId,
+    gate,
+    itemKey,
+    inputHash,
+    data,
+    provider,
+    model,
+    tokens,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ApproachCritiqueRow &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.specId == this.specId &&
+          other.gate == this.gate &&
+          other.itemKey == this.itemKey &&
+          other.inputHash == this.inputHash &&
+          other.data == this.data &&
+          other.provider == this.provider &&
+          other.model == this.model &&
+          other.tokens == this.tokens &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ApproachCritiquesCompanion extends UpdateCompanion<ApproachCritiqueRow> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<int?> specId;
+  final Value<String> gate;
+  final Value<String> itemKey;
+  final Value<String> inputHash;
+  final Value<String> data;
+  final Value<String> provider;
+  final Value<String?> model;
+  final Value<int> tokens;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  const ApproachCritiquesCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.specId = const Value.absent(),
+    this.gate = const Value.absent(),
+    this.itemKey = const Value.absent(),
+    this.inputHash = const Value.absent(),
+    this.data = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.model = const Value.absent(),
+    this.tokens = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  ApproachCritiquesCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    this.specId = const Value.absent(),
+    required String gate,
+    required String itemKey,
+    required String inputHash,
+    required String data,
+    required String provider,
+    this.model = const Value.absent(),
+    this.tokens = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  }) : workspaceId = Value(workspaceId),
+       gate = Value(gate),
+       itemKey = Value(itemKey),
+       inputHash = Value(inputHash),
+       data = Value(data),
+       provider = Value(provider);
+  static Insertable<ApproachCritiqueRow> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<int>? specId,
+    Expression<String>? gate,
+    Expression<String>? itemKey,
+    Expression<String>? inputHash,
+    Expression<String>? data,
+    Expression<String>? provider,
+    Expression<String>? model,
+    Expression<int>? tokens,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (specId != null) 'spec_id': specId,
+      if (gate != null) 'gate': gate,
+      if (itemKey != null) 'item_key': itemKey,
+      if (inputHash != null) 'input_hash': inputHash,
+      if (data != null) 'data': data,
+      if (provider != null) 'provider': provider,
+      if (model != null) 'model': model,
+      if (tokens != null) 'tokens': tokens,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  ApproachCritiquesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<int?>? specId,
+    Value<String>? gate,
+    Value<String>? itemKey,
+    Value<String>? inputHash,
+    Value<String>? data,
+    Value<String>? provider,
+    Value<String?>? model,
+    Value<int>? tokens,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+  }) {
+    return ApproachCritiquesCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      specId: specId ?? this.specId,
+      gate: gate ?? this.gate,
+      itemKey: itemKey ?? this.itemKey,
+      inputHash: inputHash ?? this.inputHash,
+      data: data ?? this.data,
+      provider: provider ?? this.provider,
+      model: model ?? this.model,
+      tokens: tokens ?? this.tokens,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (specId.present) {
+      map['spec_id'] = Variable<int>(specId.value);
+    }
+    if (gate.present) {
+      map['gate'] = Variable<String>(gate.value);
+    }
+    if (itemKey.present) {
+      map['item_key'] = Variable<String>(itemKey.value);
+    }
+    if (inputHash.present) {
+      map['input_hash'] = Variable<String>(inputHash.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (tokens.present) {
+      map['tokens'] = Variable<int>(tokens.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ApproachCritiquesCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('specId: $specId, ')
+          ..write('gate: $gate, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('inputHash: $inputHash, ')
+          ..write('data: $data, ')
+          ..write('provider: $provider, ')
+          ..write('model: $model, ')
+          ..write('tokens: $tokens, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -22069,6 +22773,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DebtLinksTable debtLinks = $DebtLinksTable(this);
   late final $InstructionInterviewsTable instructionInterviews =
       $InstructionInterviewsTable(this);
+  late final $ApproachCritiquesTable approachCritiques =
+      $ApproachCritiquesTable(this);
   late final Index snippetsBodyHash = Index(
     'snippets_body_hash',
     'CREATE INDEX snippets_body_hash ON snippets (workspace_id, body_hash)',
@@ -22096,6 +22802,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index debtLinksCode = Index(
     'debt_links_code',
     'CREATE UNIQUE INDEX debt_links_code ON debt_links (repo_root, code)',
+  );
+  late final Index approachCritiquesItem = Index(
+    'approach_critiques_item',
+    'CREATE INDEX approach_critiques_item ON approach_critiques (workspace_id, gate, item_key)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -22134,6 +22844,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     secretWaivers,
     debtLinks,
     instructionInterviews,
+    approachCritiques,
     snippetsBodyHash,
     activityEventsAt,
     usageEntriesSpec,
@@ -22141,6 +22852,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     restorePointsSession,
     secretWaiversWorkspace,
     debtLinksCode,
+    approachCritiquesItem,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -22438,6 +23150,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('instruction_interviews', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('approach_critiques', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'specs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('approach_critiques', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -22718,6 +23444,27 @@ final class $$WorkspacesTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _instructionInterviewsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ApproachCritiquesTable, List<ApproachCritiqueRow>>
+  _approachCritiquesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.approachCritiques,
+        aliasName: 'workspaces__id__approach_critiques__workspace_id',
+      );
+
+  $$ApproachCritiquesTableProcessedTableManager get approachCritiquesRefs {
+    final manager = $$ApproachCritiquesTableTableManager(
+      $_db,
+      $_db.approachCritiques,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _approachCritiquesRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -23102,6 +23849,31 @@ class $$WorkspacesTableFilterComposer
                     $removeJoinBuilderFromRootComposer,
               ),
         );
+    return f(composer);
+  }
+
+  Expression<bool> approachCritiquesRefs(
+    Expression<bool> Function($$ApproachCritiquesTableFilterComposer f) f,
+  ) {
+    final $$ApproachCritiquesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.approachCritiques,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ApproachCritiquesTableFilterComposer(
+            $db: $db,
+            $table: $db.approachCritiques,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
     return f(composer);
   }
 }
@@ -23507,6 +24279,32 @@ class $$WorkspacesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> approachCritiquesRefs<T extends Object>(
+    Expression<T> Function($$ApproachCritiquesTableAnnotationComposer a) f,
+  ) {
+    final $$ApproachCritiquesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.approachCritiques,
+          getReferencedColumn: (t) => t.workspaceId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ApproachCritiquesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.approachCritiques,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$WorkspacesTableTableManager
@@ -23537,6 +24335,7 @@ class $$WorkspacesTableTableManager
             bool restorePointsRefs,
             bool secretWaiversRefs,
             bool instructionInterviewsRefs,
+            bool approachCritiquesRefs,
           })
         > {
   $$WorkspacesTableTableManager(_$AppDatabase db, $WorkspacesTable table)
@@ -23598,6 +24397,7 @@ class $$WorkspacesTableTableManager
                 restorePointsRefs = false,
                 secretWaiversRefs = false,
                 instructionInterviewsRefs = false,
+                approachCritiquesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -23616,6 +24416,7 @@ class $$WorkspacesTableTableManager
                     if (restorePointsRefs) db.restorePoints,
                     if (secretWaiversRefs) db.secretWaivers,
                     if (instructionInterviewsRefs) db.instructionInterviews,
+                    if (approachCritiquesRefs) db.approachCritiques,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -23914,6 +24715,27 @@ class $$WorkspacesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (approachCritiquesRefs)
+                        await $_getPrefetchedData<
+                          Workspace,
+                          $WorkspacesTable,
+                          ApproachCritiqueRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._approachCritiquesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).approachCritiquesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.workspaceId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -23949,6 +24771,7 @@ typedef $$WorkspacesTableProcessedTableManager =
         bool restorePointsRefs,
         bool secretWaiversRefs,
         bool instructionInterviewsRefs,
+        bool approachCritiquesRefs,
       })
     >;
 typedef $$SprintsTableCreateCompanionBuilder = SprintsCompanion Function({
@@ -24684,6 +25507,27 @@ final class $$SpecsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$ApproachCritiquesTable, List<ApproachCritiqueRow>>
+  _approachCritiquesRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.approachCritiques,
+        aliasName: 'specs__id__approach_critiques__spec_id',
+      );
+
+  $$ApproachCritiquesTableProcessedTableManager get approachCritiquesRefs {
+    final manager = $$ApproachCritiquesTableTableManager(
+      $_db,
+      $_db.approachCritiques,
+    ).filter((f) => f.specId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _approachCritiquesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SpecsTableFilterComposer extends Composer<_$AppDatabase, $SpecsTable> {
@@ -25176,6 +26020,31 @@ class $$SpecsTableFilterComposer extends Composer<_$AppDatabase, $SpecsTable> {
           }) => $$UsageEntriesTableFilterComposer(
             $db: $db,
             $table: $db.usageEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> approachCritiquesRefs(
+    Expression<bool> Function($$ApproachCritiquesTableFilterComposer f) f,
+  ) {
+    final $$ApproachCritiquesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.approachCritiques,
+      getReferencedColumn: (t) => t.specId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ApproachCritiquesTableFilterComposer(
+            $db: $db,
+            $table: $db.approachCritiques,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -25892,6 +26761,32 @@ class $$SpecsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> approachCritiquesRefs<T extends Object>(
+    Expression<T> Function($$ApproachCritiquesTableAnnotationComposer a) f,
+  ) {
+    final $$ApproachCritiquesTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.approachCritiques,
+          getReferencedColumn: (t) => t.specId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ApproachCritiquesTableAnnotationComposer(
+                $db: $db,
+                $table: $db.approachCritiques,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SpecsTableTableManager
@@ -25920,6 +26815,7 @@ class $$SpecsTableTableManager
             bool stepRunsRefs,
             bool specNotesRefs,
             bool usageEntriesRefs,
+            bool approachCritiquesRefs,
           })
         > {
   $$SpecsTableTableManager(_$AppDatabase db, $SpecsTable table)
@@ -26121,6 +27017,7 @@ class $$SpecsTableTableManager
                 stepRunsRefs = false,
                 specNotesRefs = false,
                 usageEntriesRefs = false,
+                approachCritiquesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -26135,6 +27032,7 @@ class $$SpecsTableTableManager
                     if (stepRunsRefs) db.stepRuns,
                     if (specNotesRefs) db.specNotes,
                     if (usageEntriesRefs) db.usageEntries,
+                    if (approachCritiquesRefs) db.approachCritiques,
                   ],
                   addJoins:
                       <
@@ -26361,6 +27259,27 @@ class $$SpecsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (approachCritiquesRefs)
+                        await $_getPrefetchedData<
+                          Spec,
+                          $SpecsTable,
+                          ApproachCritiqueRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SpecsTableReferences
+                              ._approachCritiquesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SpecsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).approachCritiquesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.specId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -26394,6 +27313,7 @@ typedef $$SpecsTableProcessedTableManager =
         bool stepRunsRefs,
         bool specNotesRefs,
         bool usageEntriesRefs,
+        bool approachCritiquesRefs,
       })
     >;
 typedef $$SpecStepsTableCreateCompanionBuilder = SpecStepsCompanion Function({
@@ -40775,6 +41695,548 @@ typedef $$InstructionInterviewsTableProcessedTableManager =
       InstructionInterview,
       PrefetchHooks Function({bool workspaceId})
     >;
+typedef $$ApproachCritiquesTableCreateCompanionBuilder =
+    ApproachCritiquesCompanion Function({
+      Value<int> id,
+      required int workspaceId,
+      Value<int?> specId,
+      required String gate,
+      required String itemKey,
+      required String inputHash,
+      required String data,
+      required String provider,
+      Value<String?> model,
+      Value<int> tokens,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+typedef $$ApproachCritiquesTableUpdateCompanionBuilder =
+    ApproachCritiquesCompanion Function({
+      Value<int> id,
+      Value<int> workspaceId,
+      Value<int?> specId,
+      Value<String> gate,
+      Value<String> itemKey,
+      Value<String> inputHash,
+      Value<String> data,
+      Value<String> provider,
+      Value<String?> model,
+      Value<int> tokens,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+    });
+
+final class $$ApproachCritiquesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $ApproachCritiquesTable,
+          ApproachCritiqueRow
+        > {
+  $$ApproachCritiquesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WorkspacesTable _workspaceIdTable(_$AppDatabase db) => db.workspaces
+      .createAlias('approach_critiques__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $SpecsTable _specIdTable(_$AppDatabase db) =>
+      db.specs.createAlias('approach_critiques__spec_id__specs__id');
+
+  $$SpecsTableProcessedTableManager? get specId {
+    final $_column = $_itemColumn<int>('spec_id');
+    if ($_column == null) return null;
+    final manager = $$SpecsTableTableManager(
+      $_db,
+      $_db.specs,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_specIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ApproachCritiquesTableFilterComposer
+    extends Composer<_$AppDatabase, $ApproachCritiquesTable> {
+  $$ApproachCritiquesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gate => $composableBuilder(
+    column: $table.gate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get inputHash => $composableBuilder(
+    column: $table.inputHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SpecsTableFilterComposer get specId {
+    final $$SpecsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.specId,
+      referencedTable: $db.specs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SpecsTableFilterComposer(
+            $db: $db,
+            $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ApproachCritiquesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ApproachCritiquesTable> {
+  $$ApproachCritiquesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gate => $composableBuilder(
+    column: $table.gate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get inputHash => $composableBuilder(
+    column: $table.inputHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tokens => $composableBuilder(
+    column: $table.tokens,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SpecsTableOrderingComposer get specId {
+    final $$SpecsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.specId,
+      referencedTable: $db.specs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SpecsTableOrderingComposer(
+            $db: $db,
+            $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ApproachCritiquesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ApproachCritiquesTable> {
+  $$ApproachCritiquesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get gate =>
+      $composableBuilder(column: $table.gate, builder: (column) => column);
+
+  GeneratedColumn<String> get itemKey =>
+      $composableBuilder(column: $table.itemKey, builder: (column) => column);
+
+  GeneratedColumn<String> get inputHash =>
+      $composableBuilder(column: $table.inputHash, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<int> get tokens =>
+      $composableBuilder(column: $table.tokens, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$SpecsTableAnnotationComposer get specId {
+    final $$SpecsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.specId,
+      referencedTable: $db.specs,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SpecsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.specs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ApproachCritiquesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ApproachCritiquesTable,
+          ApproachCritiqueRow,
+          $$ApproachCritiquesTableFilterComposer,
+          $$ApproachCritiquesTableOrderingComposer,
+          $$ApproachCritiquesTableAnnotationComposer,
+          $$ApproachCritiquesTableCreateCompanionBuilder,
+          $$ApproachCritiquesTableUpdateCompanionBuilder,
+          (ApproachCritiqueRow, $$ApproachCritiquesTableReferences),
+          ApproachCritiqueRow,
+          PrefetchHooks Function({bool workspaceId, bool specId})
+        > {
+  $$ApproachCritiquesTableTableManager(
+    _$AppDatabase db,
+    $ApproachCritiquesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ApproachCritiquesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ApproachCritiquesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ApproachCritiquesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<int?> specId = const Value.absent(),
+                Value<String> gate = const Value.absent(),
+                Value<String> itemKey = const Value.absent(),
+                Value<String> inputHash = const Value.absent(),
+                Value<String> data = const Value.absent(),
+                Value<String> provider = const Value.absent(),
+                Value<String?> model = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => ApproachCritiquesCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                specId: specId,
+                gate: gate,
+                itemKey: itemKey,
+                inputHash: inputHash,
+                data: data,
+                provider: provider,
+                model: model,
+                tokens: tokens,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int workspaceId,
+                Value<int?> specId = const Value.absent(),
+                required String gate,
+                required String itemKey,
+                required String inputHash,
+                required String data,
+                required String provider,
+                Value<String?> model = const Value.absent(),
+                Value<int> tokens = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => ApproachCritiquesCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                specId: specId,
+                gate: gate,
+                itemKey: itemKey,
+                inputHash: inputHash,
+                data: data,
+                provider: provider,
+                model: model,
+                tokens: tokens,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ApproachCritiquesTable, ApproachCritiqueRow>(
+                    table,
+                  ),
+                  $$ApproachCritiquesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({workspaceId = false, specId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (workspaceId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.workspaceId,
+                        referencedTable: $$ApproachCritiquesTableReferences
+                            ._workspaceIdTable(db),
+                        referencedColumn: $$ApproachCritiquesTableReferences
+                            ._workspaceIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (specId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.specId,
+                        referencedTable: $$ApproachCritiquesTableReferences
+                            ._specIdTable(db),
+                        referencedColumn: $$ApproachCritiquesTableReferences
+                            ._specIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ApproachCritiquesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ApproachCritiquesTable,
+      ApproachCritiqueRow,
+      $$ApproachCritiquesTableFilterComposer,
+      $$ApproachCritiquesTableOrderingComposer,
+      $$ApproachCritiquesTableAnnotationComposer,
+      $$ApproachCritiquesTableCreateCompanionBuilder,
+      $$ApproachCritiquesTableUpdateCompanionBuilder,
+      (ApproachCritiqueRow, $$ApproachCritiquesTableReferences),
+      ApproachCritiqueRow,
+      PrefetchHooks Function({bool workspaceId, bool specId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -40843,4 +42305,6 @@ class $AppDatabaseManager {
       $$DebtLinksTableTableManager(_db, _db.debtLinks);
   $$InstructionInterviewsTableTableManager get instructionInterviews =>
       $$InstructionInterviewsTableTableManager(_db, _db.instructionInterviews);
+  $$ApproachCritiquesTableTableManager get approachCritiques =>
+      $$ApproachCritiquesTableTableManager(_db, _db.approachCritiques);
 }

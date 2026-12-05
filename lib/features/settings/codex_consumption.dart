@@ -26,6 +26,7 @@ AppFlow flowOfKind(RunKind k) => switch (k) {
   RunKind.session => AppFlow.sessions,
   RunKind.conversation => AppFlow.prompt,
   RunKind.planner => AppFlow.structured,
+  RunKind.critique => AppFlow.critique,
 };
 
 /// Configurações → Consumo → Codex (SPEC-094 R8, R9): model and effort per
