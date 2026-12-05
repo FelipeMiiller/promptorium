@@ -79,6 +79,7 @@ class CritiqueState {
     this.reused = false,
     this.estimatedTokens,
     this.rowId,
+    this.request,
   });
 
   const CritiqueState.idle({this.estimatedTokens, this.hasProjectBase = true})
@@ -86,7 +87,8 @@ class CritiqueState {
       critique = null,
       failure = null,
       reused = false,
-      rowId = null;
+      rowId = null,
+      request = null;
 
   static const off = CritiqueState(status: CritiqueStatus.off);
 
@@ -108,6 +110,17 @@ class CritiqueState {
   /// Linha guardada (R6: gravar o ID de um risco).
   final int? rowId;
 
+  /// O pedido que gerou a crítica pronta (R6, T5): o alvo, o código da spec
+  /// e a raiz do workspace para "Registrar como débito/decisão". Null fora
+  /// do estado pronto ou num estado montado à mão (sem as ações padrão).
+  final CritiqueRequest? request;
+
+  /// O alvo da crítica pronta, quando ela veio de um pedido.
+  CritiqueTarget? get target => switch (request) {
+    final r? => critiqueTargetOf(r),
+    null => null,
+  };
+
   bool get isOff => status == CritiqueStatus.off;
   bool get isGenerating => status == CritiqueStatus.generating;
   bool get isReady => status == CritiqueStatus.ready && critique != null;
@@ -124,6 +137,7 @@ class CritiqueState {
     bool? reused,
     int? estimatedTokens,
     int? rowId,
+    CritiqueRequest? request,
   }) => CritiqueState(
     status: status ?? this.status,
     critique: critique ?? this.critique,
@@ -132,6 +146,7 @@ class CritiqueState {
     reused: reused ?? this.reused,
     estimatedTokens: estimatedTokens ?? this.estimatedTokens,
     rowId: rowId ?? this.rowId,
+    request: request ?? this.request,
   );
 }
 
@@ -209,7 +224,7 @@ class CritiqueController extends Notifier<CritiqueState> {
       final stored = await _service.stored(request);
       if (!ref.mounted || gen != _generation) return;
       if (stored != null) {
-        state = _ready(stored);
+        state = _ready(stored, request);
         return;
       }
       if (mode == CritiqueGateMode.automatic) {
@@ -254,6 +269,29 @@ class CritiqueController extends Notifier<CritiqueState> {
     if (state.isReady) state = state.copyWith(critique: critique);
   }
 
+  /// R6: grava [registeredId] (`DT-12`, `DP-04`) no risco [riskIndex] da
+  /// opção [optionKey], na linha guardada e na crítica exibida. Sem crítica
+  /// pronta guardada, não faz nada.
+  Future<void> registerRisk(
+    String optionKey,
+    int riskIndex,
+    String registeredId,
+  ) async {
+    final rowId = state.rowId;
+    final critique = state.critique;
+    if (!state.isReady || rowId == null || critique == null) return;
+    final next = await _service.registerRisk(
+      rowId,
+      critique,
+      optionKey: optionKey,
+      riskIndex: riskIndex,
+      registeredId: registeredId,
+    );
+    // Uma crítica nova no meio (Criticar de novo) não volta a ser a antiga.
+    if (!ref.mounted || next == null) return;
+    if (identical(state.critique, critique)) replace(next);
+  }
+
   Future<void> _start(CritiqueRequest? request, {required bool force}) async {
     final req = request ?? _request;
     if (req == null) return;
@@ -284,7 +322,7 @@ class CritiqueController extends Notifier<CritiqueState> {
         cancelled: cancel.future,
       );
       if (!ref.mounted || gen != _generation) return;
-      state = _ready(out);
+      state = _ready(out, request);
     } on CritiqueCancelled {
       // R16: o gate fechou ou a pessoa parou; nada a mostrar.
     } catch (e) {
@@ -299,13 +337,15 @@ class CritiqueController extends Notifier<CritiqueState> {
     }
   }
 
-  CritiqueState _ready(CritiqueOutcome out) => CritiqueState(
-    status: CritiqueStatus.ready,
-    critique: out.critique,
-    hasProjectBase: out.knowledge.hasProjectBase,
-    reused: out.reused,
-    rowId: out.rowId,
-  );
+  CritiqueState _ready(CritiqueOutcome out, CritiqueRequest request) =>
+      CritiqueState(
+        status: CritiqueStatus.ready,
+        critique: out.critique,
+        hasProjectBase: out.knowledge.hasProjectBase,
+        reused: out.reused,
+        rowId: out.rowId,
+        request: request,
+      );
 
   void _cancelRunning() {
     final c = _cancel;

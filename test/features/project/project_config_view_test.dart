@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/agent_trailer.dart';
 import 'package:promptorium/data/providers.dart';
+import 'package:promptorium/features/critique/critique_usage.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/project/widgets/agent_trailer_dialog.dart';
 import 'package:promptorium/features/project/widgets/project_config_view.dart';
@@ -90,6 +91,10 @@ void main() {
     gitVersionProvider.overrideWith((ref) async => git),
     agentMarkInfoProvider.overrideWith(
       (ref, path) async => (since: since, count: count),
+    ),
+    // SPEC-115 T5: o consumo da crítica lê o banco; aqui, nenhum.
+    critiqueUsageProvider.overrideWith(
+      (ref, ws) => Stream.value(CritiqueUsage.empty),
     ),
   ];
 
