@@ -250,7 +250,11 @@ enum AppFlow {
   autoReview('Review automático'),
   structured('Execuções estruturadas'),
   compare('Comparar'),
-  prototype('Protótipo de telas');
+  prototype('Protótipo de telas'),
+
+  /// Crítica de abordagem nos gates de decisão (SPEC-115 R4): uma execução
+  /// estruturada somente leitura, com linha própria em Provedores.
+  critique('Crítica de abordagem');
 
   const AppFlow(this.label);
 
@@ -285,7 +289,8 @@ class ProviderFlows {
 
   /// Codex runs in Prompt, Sessões (SPEC-096 R1), the structured runs
   /// (SPEC-100 R8), Executar spec (SPEC-101 R1), the automatic reviewer
-  /// (SPEC-102) and Comparar (SPEC-108).
+  /// (SPEC-102), Comparar (SPEC-108) and the approach critique (SPEC-115
+  /// R4, a structured run).
   static const defaults = ProviderFlows({
     'claude': {...AppFlow.values},
     'codex': codexFlows,
@@ -300,6 +305,7 @@ class ProviderFlows {
     AppFlow.runSpec,
     AppFlow.autoReview,
     AppFlow.compare,
+    AppFlow.critique,
   };
 
   bool allows(String provider, AppFlow flow) =>

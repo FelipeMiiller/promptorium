@@ -115,6 +115,12 @@ abstract final class AppSettingKeys {
   static String boardFolderCollapsed(int workspaceId) =>
       'board.folderCollapsed.$workspaceId';
 
+  /// Mode of the approach critique of one gate in a workspace
+  /// (`automatic` / `button` / `off`; SPEC-115 R11). Absent = the gate's
+  /// default (`CritiqueGate.defaultMode`).
+  static String critiqueGateMode(int workspaceId, String gate) =>
+      'critica.gate.$workspaceId.$gate';
+
   /// Worktree selected in the Code screen for a workspace (path).
   static String codeWorktree(int workspaceId) => 'code.worktree.$workspaceId';
 

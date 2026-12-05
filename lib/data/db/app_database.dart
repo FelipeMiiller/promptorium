@@ -15,7 +15,7 @@ export 'enums.dart';
 part 'app_database.g.dart';
 
 /// Current schema (see the migrations; `drift_schemas/` has v8 onwards).
-const appSchemaVersion = 39;
+const appSchemaVersion = 40;
 
 /// JSON array of strings stored in a TEXT column (`tasks.dependsOn`,
 /// `agent_settings.mcpServers`).
@@ -1171,6 +1171,47 @@ class InstructionInterviews extends Table {
   Set<Column> get primaryKey => {workspaceId};
 }
 
+/// The approach critique of a decision gate (SPEC-115 R5, schema v40): one
+/// row per item of a gate (an option set, the decisions or the plan of a
+/// spec). The same input ([inputHash]) shows the stored critique without a
+/// new run; "Criticar de novo" replaces it.
+@TableIndex(
+  name: 'approach_critiques_item',
+  columns: {#workspaceId, #gate, #itemKey},
+)
+@DataClassName('ApproachCritiqueRow')
+class ApproachCritiques extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get workspaceId =>
+      integer().references(Workspaces, #id, onDelete: KeyAction.cascade)();
+
+  /// Spec of the gate; null before it exists (mini planejamento).
+  IntColumn get specId => integer().nullable().references(
+    Specs,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// `CritiqueGate.key` (`stepDecision`, `specDecisions`…).
+  TextColumn get gate => text()();
+
+  /// Item of the gate, chosen by its screen (`R3`, `decisoes`, `plano`).
+  TextColumn get itemKey => text()();
+
+  /// sha256 of the input (gate, item, options, spec and the knowledge base).
+  TextColumn get inputHash => text()();
+
+  /// JSON of `ApproachCritique`.
+  TextColumn get data => text()();
+
+  /// Who ran it: `claude` / `codex`, the model it reported and the tokens.
+  TextColumn get provider => text()();
+  TextColumn get model => text().nullable()();
+  IntColumn get tokens => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// Key/value preferences (see `AppSettingKeys`).
 class AppSettings extends Table {
   TextColumn get key => text()();
@@ -1214,6 +1255,7 @@ class AppSettings extends Table {
     SecretWaivers,
     DebtLinks,
     InstructionInterviews,
+    ApproachCritiques,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -1651,6 +1693,12 @@ class AppDatabase extends _$AppDatabase {
           // v37: links of the debts and decisions (SPEC-112 R4). Nothing
           // is imported: the files are the source.
           // v39: the interview of the instructions (SPEC-113 R18).
+          // v40: the approach critiques of the gates (SPEC-115 R5).
+          from39To40: (m, v) async {
+            if (await _hasTable('approach_critiques')) return;
+            await m.createTable(v.approachCritiques);
+            await m.createIndex(v.approachCritiquesItem);
+          },
           from38To39: (m, v) async {
             if (await _hasTable('instruction_interviews')) return;
             await m.createTable(v.instructionInterviews);
