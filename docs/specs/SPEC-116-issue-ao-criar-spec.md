@@ -17,7 +17,7 @@ Quando a pessoa cria uma spec, o Promptorium pode abrir a issue dela sozinho, no
 
 Hoje a issue é um passo manual. A SPEC-074 deu o botão "Criar issue", mas só para o GitHub, e ele cria a issue com o objetivo e um checklist, sem milestone e sem telas. Na prática, quem cuida do projeto abre a issue à mão depois de cada spec, põe o milestone, commita os PNGs do mock, cola as URLs fixadas no SHA e volta para trocar a seção `## Telas` quando o mock muda. No GitLab, nada disso existe no app: importar issues, `Closes #N` e o estado da issue dependem do `gh`.
 
-As telas não podem depender de uma ferramenta nem de um agente. Quem desenha pode ser o Claude Code, o Codex, outro agente ou uma pessoa, e muitas vezes isso acontece depois que a issue já existe. O Claude Design (canvas), usado até aqui, sai de uso em 14/12/2026. Por isso o que vale é o que está no repositório, em `docs/mockups/spec-NNN/`: PNGs, as telas HTML do Protótipo do próprio app (SPEC-022) e HTMLs de qualquer origem. O app transforma cada HTML num PNG para a issue e acrescenta as telas quando elas chegam.
+As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho nasce no canvas do Claude Design (que desde o fim do site separado, em 14/12/2026, vive no Claude como artefato), mas a tela final também pode ser feita pelo Claude Code, pelo Codex, por outro agente ou por uma pessoa, e muitas vezes isso acontece depois que a issue já existe. Por isso o que vale para a issue é o que está no repositório, em `docs/mockups/spec-NNN/`: PNGs, as telas HTML do Protótipo do próprio app (SPEC-022) e HTMLs de qualquer origem. O app transforma cada HTML num PNG para a issue e acrescenta as telas quando elas chegam.
 
 ### Exemplo
 
@@ -51,6 +51,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - R7 · **Corpo no formato do projeto.** O corpo é montado da spec, nesta ordem:
   - o primeiro parágrafo do Objetivo;
   - `Arquivo:` com o link do arquivo da spec no repositório (na branch da spec enquanto ela não chegou à branch padrão; depois, na branch padrão, R13);
+  - `Canvas:` com o link do canvas do Claude Design, quando a spec o cita (o "Mock" da seção `## Design`);
   - `## Requisitos`, com os grupos `###` da spec e a faixa de IDs de cada um (ex.: "**Gates (R11–R16):** …"), em vez de um checklist item por item;
   - `### Uma spec, uma issue
 
@@ -90,7 +91,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - P2 · **GitLab.** **Decidido (05/12):** paridade com tudo o que a SPEC-074 faz no GitHub, pelo `glab`.
 - P3 · **Conteúdo.** **Decidido (05/12):** milestone da versão, labels configuráveis, telas e atualização do corpo quando a spec muda.
 - P4 · **Formato do corpo.** **Decidido (05/12):** o formato das issues que o projeto já escreve à mão (R7), não o checklist da SPEC-074.
-- P5 · **Telas sem depender de ferramenta ou agente.** **Decidido (05/12):** a fonte é o repositório (`docs/mockups/spec-NNN/`), com PNG ou HTML feitos pelo Claude Code, pelo Codex, por outro agente ou à mão, inclusive depois da issue criada (R10, R12). O app renderiza o HTML para PNG. O Claude Design sai de uso em 14/12/2026.
+- P5 · **Telas sem depender de ferramenta ou agente.** **Decidido (05/12):** a fonte é o repositório (`docs/mockups/spec-NNN/`), com PNG ou HTML feitos pelo Claude Code, pelo Codex, por outro agente ou à mão, inclusive depois da issue criada (R10, R12). O app renderiza o HTML para PNG. O canvas do Claude Design continua sendo onde o desenho é feito e validado; a issue usa o que foi exportado para o repositório e o link do canvas.
 - P6 · **Uma spec, uma issue.** **Decidido (05/12):** a issue sempre depende de uma spec, para não quebrar o 1-1 (R16, R17).
 - P7 · **Milestone que não existe.** **Decidido (05/12):** o app cria o milestone (R8).
 - P8 · **Corpo editado à mão.** **Decidido (05/12):** não sobrescrever; comentar o resumo das mudanças (R11). A seção `## Telas` e os links continuam sendo trocados (R12, R13).
@@ -119,7 +120,7 @@ Nenhuma.
 - **Editar o corpo:** no GitHub pelo `gh api -X PATCH repos/…/issues/N -F body=@arquivo`, porque o `gh issue edit` falha em repositórios com Projects classic; no GitLab pelo `glab issue update`.
 - **Sincronização:** `lib/features/issues/issue_sync.dart`, disparado pelo salvamento da spec e pelo watcher de arquivos, com debounce (R13).
 - **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas` e `atualizar-corpo`; a seção Issues da Configuração do projeto mostra os campos.
-- **Mock:** feito como HTML (pelo Protótipo do app, SPEC-022, ou por qualquer agente) em `docs/mockups/spec-116/` (`R5-nova-spec-perguntar.html`, `R6-cabecalho-estados.html`, `R4-configuracao-issues.html`, `R7-issue-github.html`, `R7-issue-gitlab.html`, `R14-comentario-atualizacao.html`), já sem o Claude Design. Os PNGs desses HTMLs são o primeiro uso de R10.
+- **Mock:** canvas no Claude Design (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, e os comentários "Spec atualizada" e "Telas atualizadas". Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
 
 ## Tarefas
 
