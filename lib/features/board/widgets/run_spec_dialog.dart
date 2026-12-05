@@ -28,8 +28,13 @@ import '../../sessions/agent_names.dart';
 import '../../sessions/session_manager.dart';
 import '../../sessions/widgets/composer.dart' show uiPermissionModes;
 import '../../sessions/widgets/session_style.dart';
+import '../../critique/critique_service.dart';
+import '../../critique/critique_state.dart';
+import '../../critique/widgets/critique_badge.dart';
+import '../../specs/spec_design.dart' show planCritiqueRequest;
 import '../../specs/spec_editor_handle.dart';
 import '../../specs/spec_service.dart';
+import '../../specs/widgets/plan_critique_section.dart';
 import '../../../ui/shell/navigation.dart';
 import '../board_rules.dart';
 import '../board_screen.dart';
@@ -495,6 +500,41 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
   /// The dialog is closing with the plan ([_waiting] ended).
   bool _confirmed = false;
 
+  /// SPEC-115 R15: the critique of the plan, once the file is read; null
+  /// for a spec without `## Plano`.
+  CritiqueRequest? _critique;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadCritique());
+  }
+
+  Future<void> _loadCritique() async {
+    if (!widget.spec.hasPlan) return;
+    final ws = ref.read(activeWorkspaceProvider);
+    if (ws == null || ws.id != widget.spec.workspaceId) return;
+    String? text;
+    try {
+      text = await ref.read(specServiceProvider).read(ws, widget.spec);
+    } catch (_) {}
+    if (!mounted || text == null) return;
+    final request = planCritiqueRequest(
+      workspace: (id: ws.id, path: ws.path),
+      specId: widget.spec.id,
+      specCode: widget.spec.code,
+      specText: text,
+    );
+    if (request != null) setState(() => _critique = request);
+  }
+
+  /// "Só a base do app" (R16): the dialog closes, Projeto opens.
+  void _openKnowledgeBase() {
+    final container = ProviderScope.containerOf(context, listen: false);
+    Navigator.of(context).pop();
+    container.read(navigationProvider.notifier).go(AppSection.project);
+  }
+
   @override
   void dispose() {
     if (_classifying) _classifier.cancel(widget.spec.id);
@@ -599,6 +639,11 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
       _pick(_agent, agents);
     }
     final steps = widget.spec.requirements.length;
+    // SPEC-115 R15: a serious step gets the seal in the list of steps.
+    final critique = switch (_critique) {
+      final r? => ref.watch(critiqueControllerProvider(critiqueTargetOf(r))),
+      null => null,
+    };
     final runPrefs = ref.watch(runPrefsProvider);
     final single = steps <= runPrefs.singleSessionMaxSteps;
     final (:checking, :blocked) = _claudeStatus();
@@ -1120,6 +1165,13 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                     .watch(providerFlowsProvider)
                     .allows('codex', AppFlow.runSpec),
             hasAgent: _agent != null && _agent!.isNotEmpty,
+            badge: critique == null
+                ? null
+                : (step) => CritiqueBadge.forOption(
+                    critique,
+                    step,
+                    key: ValueKey('step-plan-critique-$step'),
+                  ),
           ),
         },
         if (status == StepClassifierStatus.ready && blockedLines.isNotEmpty)
@@ -1379,6 +1431,17 @@ class _RunSpecDialogState extends ConsumerState<RunSpecDialog> {
                     ),
                   ),
                 ...children,
+                // SPEC-115 R15: only advises; Executar stays enabled (R3).
+                if (_critique case final request?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: PlanCritiqueSection(
+                      request: request,
+                      onOpenKnowledgeBase: _openKnowledgeBase,
+                      advice:
+                          'A crítica só aconselha: Executar continua liberado.',
+                    ),
+                  ),
                 const SizedBox(height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
