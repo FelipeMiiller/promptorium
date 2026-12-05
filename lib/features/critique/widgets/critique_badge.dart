@@ -74,11 +74,16 @@ class _CritiqueFocusableState extends State<CritiqueFocusable> {
             decoration: BoxDecoration(
               borderRadius: widget.borderRadius,
               color: _hover && enabled ? const Color(0x0FFFFFFF) : null,
-              // The ring sits outside the child: it never shifts the layout.
-              boxShadow: _focused
-                  ? const [BoxShadow(color: AppColors.amber, spreadRadius: 2)]
-                  : null,
             ),
+            // The ring is painted over the child's edge: it never shifts the
+            // layout and, unlike a BoxShadow, never fills a transparent child
+            // (a tab or a text button) with amber.
+            foregroundDecoration: _focused
+                ? BoxDecoration(
+                    borderRadius: widget.borderRadius,
+                    border: Border.all(color: AppColors.amber, width: 2),
+                  )
+                : null,
             child: widget.child,
           ),
         ),

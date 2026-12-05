@@ -6,6 +6,7 @@ import 'package:promptorium/features/critique/critique_state.dart';
 import 'package:promptorium/features/critique/widgets/critique_badge.dart';
 import 'package:promptorium/features/critique/widgets/critique_button.dart';
 import 'package:promptorium/features/critique/widgets/critique_panel.dart';
+import 'package:promptorium/ui/theme/tokens.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 const _critique = ApproachCritique(
@@ -125,8 +126,14 @@ void main() {
           matching: find.byType(AnimatedContainer),
         ),
       );
+      // Anel por cima da borda, nunca uma sombra que pinta o fundo (um
+      // filho transparente, como a aba "Como a etapa fica", ficava âmbar
+      // e o texto sumia).
       final deco = ring.decoration! as BoxDecoration;
-      expect(deco.boxShadow, isNotNull);
+      expect(deco.boxShadow, isNull);
+      final fg = ring.foregroundDecoration! as BoxDecoration;
+      expect((fg.border! as Border).top.color, AppColors.amber);
+      expect(fg.color, isNull);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(taps, 1);
     });
