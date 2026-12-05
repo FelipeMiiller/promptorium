@@ -55,6 +55,7 @@ import '../issues/issue_availability.dart';
 import '../issues/widgets/create_issue_dialog.dart';
 import '../issues/issue_actions.dart' show specIssueActions;
 import '../issues/widgets/issue_badge.dart';
+import 'widgets/spec_decisions_view.dart';
 import 'widgets/spec_header.dart';
 import 'widgets/spec_questions_panel.dart';
 import 'widgets/spec_skeleton.dart';
@@ -1035,7 +1036,7 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
   void _goToLine(SpecWarning w) {
     final c = _controller;
     if (c == null) return;
-    if (_mode == SpecViewMode.preview) {
+    if (_mode == SpecViewMode.preview || _mode == SpecViewMode.decisions) {
       setState(() => _mode = SpecViewMode.split);
     }
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -2024,6 +2025,14 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                     ],
                   ),
                 )
+              : _mode == SpecViewMode.decisions
+              // SPEC-115 R13: the decisions with the approach critique.
+              ? SpecDecisionsView(
+                  key: ValueKey('spec-decisions-${spec.id}'),
+                  ws: ws,
+                  spec: spec,
+                  text: text,
+                )
               : CallbackShortcuts(
                   bindings: {
                     const SingleActivator(
@@ -2528,7 +2537,9 @@ class _EditorBody extends StatelessWidget {
     );
     final view = switch (mode) {
       SpecViewMode.edit => editor,
-      SpecViewMode.preview || SpecViewMode.prototype => preview,
+      SpecViewMode.preview ||
+      SpecViewMode.decisions ||
+      SpecViewMode.prototype => preview,
       SpecViewMode.split => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
