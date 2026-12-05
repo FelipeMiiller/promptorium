@@ -71,7 +71,9 @@ void main() {
             // SPEC-102: the automatic reviewer runs on the Codex.
             f == AppFlow.autoReview ||
             // SPEC-108: Comparar.
-            f == AppFlow.compare) {
+            f == AppFlow.compare ||
+            // SPEC-115 R4: a crítica de abordagem.
+            f == AppFlow.critique) {
           expect(c.read(probe)(f).id, 'codex', reason: f.name);
         } else {
           expect(

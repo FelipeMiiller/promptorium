@@ -183,10 +183,13 @@ class ProviderKindCard extends ConsumerWidget {
         ],
       );
     }
-    // "Executar spec" runs with the model of Sessões (SPEC-101 R3).
-    final runKind = kind == ProviderKind.runSpec
-        ? RunKind.session
-        : RunKind.planner;
+    // "Executar spec" runs with the model of Sessões (SPEC-101 R3); the
+    // critique has its own (SPEC-115 R4: Sonnet · low).
+    final runKind = switch (kind) {
+      ProviderKind.runSpec => RunKind.session,
+      ProviderKind.critique => RunKind.critique,
+      _ => RunKind.planner,
+    };
     final model = editable
         ? '${providerModelFrom(RunPrefs(s), s, resolved, runKind)} · '
               '${providerEffortFrom(RunPrefs(s), s, resolved, runKind)}'

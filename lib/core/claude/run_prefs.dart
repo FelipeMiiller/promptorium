@@ -14,7 +14,13 @@ enum RunKind {
   conversation('Conversas do Prompt', 'Perguntas, planos e refinar specs.'),
 
   /// Read-only structured runs: Projeto, Gerar tarefas, Nova skill.
-  planner('Planner', 'Planejamento do Projeto, Gerar tarefas e Nova skill.');
+  planner('Planner', 'Planejamento do Projeto, Gerar tarefas e Nova skill.'),
+
+  /// The approach critique of the decision gates (SPEC-115 R4).
+  critique(
+    'Crítica de abordagem',
+    'Selos e análise das opções nos gates de decisão.',
+  );
 
   const RunKind(this.label, this.hint);
 
@@ -56,11 +62,14 @@ class RunPrefs {
     RunKind.session: 'sonnet',
     RunKind.conversation: 'sonnet',
     RunKind.planner: 'inherit',
+    // SPEC-115 R4: Sonnet with low effort.
+    RunKind.critique: 'sonnet',
   };
   static const defaultEfforts = {
     RunKind.session: 'medium',
     RunKind.conversation: 'medium',
     RunKind.planner: 'medium',
+    RunKind.critique: 'low',
   };
   static const defaultAutocompact = '200k';
 
