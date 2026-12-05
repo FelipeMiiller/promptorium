@@ -80,6 +80,7 @@ flutter:
     - assets/icon/
     - assets/icon/mark/
     - assets/icon/tray/
+    - assets/knowledge/
     - CHANGELOG.md
 
   fonts:
