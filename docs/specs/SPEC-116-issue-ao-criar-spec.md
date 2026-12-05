@@ -92,14 +92,14 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - P4 · **Formato do corpo.** **Decidido (05/12):** o formato das issues que o projeto já escreve à mão (R7), não o checklist da SPEC-074.
 - P5 · **Telas sem depender de ferramenta ou agente.** **Decidido (05/12):** a fonte é o repositório (`docs/mockups/spec-NNN/`), com PNG ou HTML feitos pelo Claude Code, pelo Codex, por outro agente ou à mão, inclusive depois da issue criada (R10, R12). O app renderiza o HTML para PNG. O Claude Design sai de uso em 14/12/2026.
 - P6 · **Uma spec, uma issue.** **Decidido (05/12):** a issue sempre depende de uma spec, para não quebrar o 1-1 (R16, R17).
-- P7 · **Milestone que não existe.** Recomendação: criar. Alternativa: deixar sem milestone e avisar.
-- P8 · **Corpo editado à mão.** Recomendação: não sobrescrever e comentar (R11). Alternativa: sobrescrever sempre.
-- P9 · **Onde mora a configuração.** Recomendação: no `config.yml` (versionado, vale para o time), como o resto de `issues:`. Alternativa: preferência local do app.
-- P10 · **Commitar os PNGs gerados.** Recomendação: sim, na branch da spec, porque a URL fixada no SHA precisa do arquivo no remote (R10). Alternativa: anexar como upload da hospedagem; o GitLab aceita pela API, mas o GitHub não tem API de anexo de issue, então as duas hospedagens ficariam diferentes.
+- P7 · **Milestone que não existe.** **Decidido (05/12):** o app cria o milestone (R8).
+- P8 · **Corpo editado à mão.** **Decidido (05/12):** não sobrescrever; comentar o resumo das mudanças (R11). A seção `## Telas` e os links continuam sendo trocados (R12, R13).
+- P9 · **Onde mora a configuração.** **Decidido (05/12):** no `config.yml`, versionado com o repositório, como o resto de `issues:`.
+- P10 · **Commitar os PNGs gerados.** **Decidido (05/12):** sim, na branch da spec, para a URL fixada no SHA funcionar igual no GitHub e no GitLab (R10).
 
 ## Perguntas em aberto
 
-- P7 a P10 aguardam confirmação.
+Nenhuma.
 
 ## Fora do escopo
 
