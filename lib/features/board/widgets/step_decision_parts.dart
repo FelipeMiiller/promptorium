@@ -191,6 +191,8 @@ class StepDecisionOptionRow extends StatelessWidget {
     required this.chosen,
     required this.onTap,
     required this.onFocusChange,
+    this.badge,
+    this.critiqueLabel,
   });
 
   final int number;
@@ -200,6 +202,12 @@ class StepDecisionOptionRow extends StatelessWidget {
   final bool chosen;
   final VoidCallback onTap;
   final ValueChanged<bool> onFocusChange;
+
+  /// O selo de gravidade da crítica (SPEC-115 R12), à direita da linha.
+  final Widget? badge;
+
+  /// O que o leitor de tela diz da crítica ("crítica: grave").
+  final String? critiqueLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +223,10 @@ class StepDecisionOptionRow extends StatelessWidget {
           checked: chosen,
           focusable: true,
           focused: focused,
-          label: stepDecisionOptionLabel(number, total, option),
+          label: [
+            stepDecisionOptionLabel(number, total, option),
+            ?critiqueLabel,
+          ].join('. '),
           onTap: onTap,
           child: Material(
             color: focused ? SessionColors.selectedBg : Colors.transparent,
@@ -247,6 +258,10 @@ class StepDecisionOptionRow extends StatelessWidget {
                     _RowKey(number),
                     const SizedBox(width: 10),
                     Expanded(child: _text()),
+                    if (badge case final badge?) ...[
+                      const SizedBox(width: 8),
+                      badge,
+                    ],
                   ],
                 ),
               ),

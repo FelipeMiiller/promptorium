@@ -12,6 +12,8 @@ import '../../../ui/widgets/diff_view.dart';
 import '../../project/project_config.dart';
 import '../../sessions/session_manager.dart';
 import '../../sessions/timeline_provider.dart';
+import '../../critique/critique_models.dart';
+import '../../critique/widgets/critique_badge.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../specs/spec_service.dart';
 import '../board_rules.dart';
@@ -19,6 +21,7 @@ import '../step_decision.dart';
 import '../step_decision_apply.dart';
 import '../step_decision_choices.dart';
 import '../step_decision_compiler.dart';
+import '../step_decision_critique.dart';
 import 'step_decision_chrome.dart';
 import 'step_decision_parts.dart';
 
@@ -46,6 +49,7 @@ class StepDecisionCompileRequest {
     required this.onSubmit,
     required this.opened,
     required this.onOpenSession,
+    this.critiques = const {},
   });
 
   final Spec spec;
@@ -76,6 +80,11 @@ class StepDecisionCompileRequest {
 
   /// "Abrir sessão" (R12); null when the step has no session.
   final VoidCallback? onOpenSession;
+
+  /// SPEC-115 R12: the critique of the chosen option of each decision (by
+  /// its index). It shows in "Suas decisões" and goes to the agent only with
+  /// "Enviar a crítica ao agente".
+  final Map<int, OptionCritique> critiques;
 }
 
 /// Builds the Compilar phase; [StepDecisionDialog] shows it in place of the
@@ -147,6 +156,9 @@ class _StepDecisionCompilePhaseState
 
   /// Why the last "Compilar e continuar" could not resume the step.
   String? _resumeError;
+
+  /// "Enviar a crítica ao agente" (SPEC-115 R12): off by default.
+  var _sendCritique = false;
 
   StepDecisionCompileRequest get _request => widget.request;
   Spec get _spec => _request.spec;
@@ -236,11 +248,20 @@ class _StepDecisionCompilePhaseState
     });
   }
 
+  /// The message to the agent: what is in the field, plus the critique when
+  /// the person asked for it (SPEC-115 R12).
+  String get _outgoing {
+    final message = _message.text.trim();
+    if (!_sendCritique) return message;
+    final note = stepDecisionCritiqueNote(_choices, _request.critiques);
+    return note.isEmpty ? message : '$message\n\n$note';
+  }
+
   Future<StepDecisionPlan> _plan() async => StepDecisionPlan(
     spec: _spec,
     step: _step,
     choices: _choices,
-    message: _message.text.trim(),
+    message: _outgoing,
     opened: await _opened,
     compiled: _compiled,
   );
@@ -366,6 +387,9 @@ class _StepDecisionCompilePhaseState
                 message: _message,
                 waiting: _status == _CompileStatus.compiling,
                 onChange: _request.onChange,
+                critiques: _request.critiques,
+                sendCritique: _sendCritique,
+                onSendCritique: (v) => setState(() => _sendCritique = v),
               ),
               Expanded(child: _changesColumn()),
             ],
@@ -662,10 +686,18 @@ class _DecisionsColumn extends StatelessWidget {
     required this.message,
     required this.waiting,
     required this.onChange,
+    this.critiques = const {},
+    this.sendCritique = false,
+    this.onSendCritique,
   });
 
   final List<StepDecisionChoice> choices;
   final TextEditingController message;
+
+  /// SPEC-115 R12: the critique of each chosen option, by decision.
+  final Map<int, OptionCritique> critiques;
+  final bool sendCritique;
+  final ValueChanged<bool>? onSendCritique;
 
   /// The compiler writes the message: nothing to edit yet.
   final bool waiting;
@@ -693,7 +725,11 @@ class _DecisionsColumn extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             for (final c in choices)
-              _DecisionRow(choice: c, onChange: () => onChange(c.decision)),
+              _DecisionRow(
+                choice: c,
+                critique: critiques[c.decision],
+                onChange: () => onChange(c.decision),
+              ),
             const SizedBox(height: 12),
             const Text(
               'Mensagem para o agente',
@@ -730,6 +766,10 @@ class _DecisionsColumn extends StatelessWidget {
               'Você pode editar antes de enviar.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
+            if (critiques.isNotEmpty && onSendCritique != null) ...[
+              const SizedBox(height: 10),
+              _SendCritique(value: sendCritique, onChanged: onSendCritique!),
+            ],
           ],
         ),
       ),
@@ -739,10 +779,17 @@ class _DecisionsColumn extends StatelessWidget {
 
 /// One line of "Suas decisões": what was chosen and "Mudar".
 class _DecisionRow extends StatelessWidget {
-  const _DecisionRow({required this.choice, required this.onChange});
+  const _DecisionRow({
+    required this.choice,
+    required this.onChange,
+    this.critique,
+  });
 
   final StepDecisionChoice choice;
   final VoidCallback onChange;
+
+  /// SPEC-115 R12: the critique of the chosen option, in the summary only.
+  final OptionCritique? critique;
 
   @override
   Widget build(BuildContext context) {
@@ -798,6 +845,26 @@ class _DecisionRow extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (critique case final o?) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    key: ValueKey('step-decision-decided-critique-$number'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CritiqueBadge(severity: o.severity),
+                      const SizedBox(width: 6),
+                      if (o.summary.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            o.summary,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: small,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -821,6 +888,59 @@ class _DecisionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Enviar a crítica ao agente" (SPEC-115 R12): the critique stays in the
+/// summary unless the person ticks this.
+class _SendCritique extends StatelessWidget {
+  const _SendCritique({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      CritiqueFocusable(
+        key: const ValueKey('step-decision-send-critique'),
+        onTap: () => onChanged(!value),
+        semanticLabel: 'Enviar a crítica ao agente',
+        child: Semantics(
+          checked: value,
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    value ? Icons.check_box : Icons.check_box_outline_blank,
+                    size: 18,
+                    color: value ? AppColors.amber : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Enviar a crítica ao agente',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        value
+            ? 'A crítica vai ao fim da mensagem. Ela só aconselha.'
+            : 'A crítica fica só no resumo. Escolher continua com você.',
+        key: const ValueKey('step-decision-send-critique-note'),
+        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+      ),
+    ],
+  );
 }
 
 /// The notice of R10: [text] and "Desfazer", which leaves at the first event
