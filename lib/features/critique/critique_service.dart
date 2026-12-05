@@ -429,6 +429,41 @@ class CritiqueService {
     );
   }
 
+  /// As opções da última crítica guardada do item (qualquer entrada), na
+  /// ordem do gate. Vazio sem crítica guardada.
+  Future<List<CritiqueOption>> lastInputOptions({
+    required CritiqueWorkspace workspace,
+    required int? specId,
+    required CritiqueGate gate,
+    required String itemKey,
+  }) async {
+    final row = await ref
+        .read(approachCritiquesRepoProvider)
+        .latest(
+          workspaceId: workspace.id,
+          specId: specId,
+          gate: gate.key,
+          itemKey: itemKey,
+        );
+    if (row == null) return const [];
+    final Object? json;
+    try {
+      json = jsonDecode(row.data);
+    } on FormatException {
+      return const [];
+    }
+    return [
+      for (final o in ApproachCritique.fromJson(json).inputOptions)
+        if ('${o['key'] ?? ''}'.isNotEmpty)
+          CritiqueOption(
+            key: '${o['key']}',
+            title: '${o['title'] ?? ''}',
+            detail: '${o['detail'] ?? ''}',
+            suggested: o['suggested'] == true,
+          ),
+    ];
+  }
+
   /// Critica [request] (R1–R5). Com a mesma entrada devolve a crítica
   /// guardada sem rodar; [force] ("Criticar de novo") roda sempre.
   ///
@@ -485,7 +520,10 @@ class CritiqueService {
       throw CritiqueFailure('$e');
     }
     if (isCancelled) throw const CritiqueCancelled();
-    final critique = _parse(request, out);
+    final critique = _parse(
+      request,
+      out,
+    ).copyWith(inputOptions: [for (final o in request.options) o.toJson()]);
     final json = jsonEncode(critique.toJson());
     final row = await ref
         .read(approachCritiquesRepoProvider)

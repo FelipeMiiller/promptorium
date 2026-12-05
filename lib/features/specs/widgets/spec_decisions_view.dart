@@ -113,6 +113,14 @@ class _SpecDecisionsViewState extends ConsumerState<SpecDecisionsView> {
   Future<void> _ensureAlternatives(OpenQuestion q) async {
     final sig = _signature(q);
     if (_alternatives.containsKey(sig)) return;
+    // R5: as alternativas só vivem na memória; as da última crítica
+    // guardada desta pergunta (com a mesma recomendação) voltam daqui, e a
+    // crítica guardada aparece sem gerar alternativas nem criticar de novo.
+    final kept = await _storedAlternatives(q);
+    if (kept != null) {
+      _alternatives[sig] = kept;
+      return;
+    }
     List<QuestionAlternative> alts;
     try {
       alts = await ref
@@ -123,6 +131,34 @@ class _SpecDecisionsViewState extends ConsumerState<SpecDecisionsView> {
       alts = const [];
     }
     _alternatives[sig] = alts;
+  }
+
+  /// As alternativas da última crítica guardada de [q], quando ela criticou
+  /// a mesma recomendação. Null sem crítica guardada ou sem alternativas.
+  Future<List<QuestionAlternative>?> _storedAlternatives(OpenQuestion q) async {
+    try {
+      final options = await ref
+          .read(critiqueServiceProvider)
+          .lastInputOptions(
+            workspace: _ws,
+            specId: _spec.id,
+            gate: CritiqueGate.specDecisions,
+            itemKey: q.id,
+          );
+      final rec = options
+          .where((o) => o.key == specDecisionRecommended)
+          .firstOrNull;
+      if (rec == null || rec.title != (q.suggestion ?? '').trim()) return null;
+      final alts = [
+        for (final o in options)
+          if (o.key != specDecisionRecommended)
+            QuestionAlternative(title: o.title, consequence: o.detail),
+      ];
+      return alts.isEmpty ? null : alts;
+    } catch (e) {
+      debugPrint('decisões: alternativas guardadas de ${q.id}: $e');
+      return null;
+    }
   }
 
   /// Carrega a crítica de cada item no modo do gate (R11, R13), depois do

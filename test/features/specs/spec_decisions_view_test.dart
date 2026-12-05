@@ -112,24 +112,29 @@ Future<Pumped> pumpView(
   CritiqueGateMode? mode,
   KnowledgeContext knowledge = _withBase,
   void Function(FakeCritiqueRunner runner)? setup,
+  AppDatabase? database,
 }) async {
   tester.view.physicalSize = const Size(1300, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final db = memoryDatabase();
-  final ws = await db
-      .into(db.workspaces)
-      .insertReturning(WorkspacesCompanion.insert(path: '/ws', name: 'ws'));
-  final spec = await db
-      .into(db.specs)
-      .insertReturning(
-        SpecsCompanion.insert(
-          workspaceId: ws.id,
-          code: 'SPEC-031',
-          title: 'Frete no carrinho',
-          path: 'specs/SPEC-031.md',
-        ),
-      );
+  final db = database ?? memoryDatabase();
+  final ws =
+      await db.select(db.workspaces).getSingleOrNull() ??
+      await db
+          .into(db.workspaces)
+          .insertReturning(WorkspacesCompanion.insert(path: '/ws', name: 'ws'));
+  final spec =
+      await db.select(db.specs).getSingleOrNull() ??
+      await db
+          .into(db.specs)
+          .insertReturning(
+            SpecsCompanion.insert(
+              workspaceId: ws.id,
+              code: 'SPEC-031',
+              title: 'Frete no carrinho',
+              path: 'specs/SPEC-031.md',
+            ),
+          );
   final runner = FakeCritiqueRunner()..answer = answer;
   setup?.call(runner);
   late FakeQuestionOptions options;
@@ -261,6 +266,27 @@ void main() {
         findsOneWidget,
       );
       expect(byKey('critique-option-decidida'), findsOneWidget);
+    });
+
+    testWidgets('reaberta (app reiniciado): as alternativas e a crítica '
+        'guardadas voltam sem gerar nem rodar de novo (R5)', (tester) async {
+      final db = memoryDatabase();
+      final first = await pumpView(tester, database: db);
+      expect(first.runner.runs, hasLength(2));
+      // Outro container (o app reaberto) no mesmo banco: o primeiro só sai
+      // da árvore; fechá-lo fecharia o banco.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+
+      final again = await pumpView(tester, database: db);
+      expect(again.options.asked, isEmpty);
+      expect(again.runner.runs, isEmpty);
+      expect(badgeIn('spec-decision-option-P2-rec', 'grave'), findsOneWidget);
+      expect(
+        badgeIn('spec-decision-option-P2-alt1', 'atencao'),
+        findsOneWidget,
+      );
+      expect(find.text('Endpoint /frete no backend'), findsWidgets);
     });
 
     testWidgets('gerando: esqueleto nos selos e o aviso no topo', (

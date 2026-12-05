@@ -241,6 +241,7 @@ class ApproachCritique {
     this.model,
     this.tokens = 0,
     this.createdAt,
+    this.inputOptions = const [],
   });
 
   /// Leitura geral da abordagem, em até três linhas.
@@ -255,6 +256,12 @@ class ApproachCritique {
   final String? model;
   final int tokens;
   final DateTime? createdAt;
+
+  /// As opções que o gate pôs na mesa (`key`, `title`, `detail`,
+  /// `suggested`), guardadas com a crítica (R5): as alternativas das
+  /// Decisões da spec são geradas por IA e só vivem na memória; ao reabrir
+  /// o app, a tela as recupera daqui e a mesma entrada não roda de novo.
+  final List<Map<String, Object?>> inputOptions;
 
   /// A crítica da opção [key], quando existe.
   OptionCritique? option(String key) =>
@@ -295,6 +302,11 @@ class ApproachCritique {
       tokens: tokens ?? _int(j['tokens']),
       createdAt:
           createdAt ?? DateTime.tryParse(_str(j['createdAt']))?.toLocal(),
+      inputOptions: [
+        if (j['inputOptions'] case final List l)
+          for (final o in l)
+            if (o is Map) {for (final e in o.entries) '${e.key}': e.value},
+      ],
     );
   }
 
@@ -306,6 +318,7 @@ class ApproachCritique {
     if (model != null) 'model': model,
     'tokens': tokens,
     if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
+    if (inputOptions.isNotEmpty) 'inputOptions': inputOptions,
   };
 
   ApproachCritique copyWith({
@@ -314,6 +327,7 @@ class ApproachCritique {
     String? model,
     int? tokens,
     DateTime? createdAt,
+    List<Map<String, Object?>>? inputOptions,
   }) => ApproachCritique(
     overall: overall,
     options: options ?? this.options,
@@ -322,6 +336,7 @@ class ApproachCritique {
     model: model ?? this.model,
     tokens: tokens ?? this.tokens,
     createdAt: createdAt ?? this.createdAt,
+    inputOptions: inputOptions ?? this.inputOptions,
   );
 
   /// Grava o ID registrado (R6) no risco [riskIndex] da opção [optionKey].
