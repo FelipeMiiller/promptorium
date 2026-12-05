@@ -3,11 +3,13 @@ id: SPEC-116
 status: rascunho
 versao: 0.30.0
 tipo: recurso
-issue:
+issue: 473
 depende-de: []
 ---
 
 # Issue ao criar a spec, no GitHub ou no GitLab
+
+[Issue #473](https://github.com/mayroncachina/promptorium/issues/473)
 
 ## Objetivo
 
