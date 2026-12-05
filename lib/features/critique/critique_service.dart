@@ -17,6 +17,7 @@ import '../../data/providers.dart';
 import 'critique_contract.dart';
 import 'critique_models.dart';
 import 'critique_schema.dart';
+import 'knowledge_base.dart';
 
 /// Versão do prompt e do schema: mudar invalida as críticas guardadas.
 const critiquePromptVersion = 1;
@@ -215,15 +216,30 @@ final critiqueRunnerProvider = Provider<CritiqueRunner>(
   },
 );
 
-/// **Ponto único da base de conhecimento** (R7–R9). O núcleo (T1) devolve
-/// [KnowledgeContext.empty]; a T2 troca o corpo deste provider pela leitura
+/// **Ponto único da base de conhecimento** (R7–R9). Monta
+/// a base real (T2): a leitura
 /// de `assets/knowledge/` e do índice de `docs/arquitetura/` + `AGENTS.md`
 /// do [CritiqueWorkspace], respeitando os temas desligados no projeto.
 /// Os testes o sobrescrevem com `overrideWith`.
 final critiqueKnowledgeProvider =
-    FutureProvider.family<KnowledgeContext, CritiqueWorkspace>(
-      (ref, workspace) async => KnowledgeContext.empty,
-    );
+    FutureProvider.family<KnowledgeContext, CritiqueWorkspace>((
+      ref,
+      workspace,
+    ) async {
+      // Observa as mesmas fontes de `knowledgeContextProvider` (T2) com o
+      // id e o caminho do workspace: ligar um tema ou criar
+      // `docs/arquitetura/` refaz a base (e o hash da crítica).
+      final disabled = ref.watch(disabledKnowledgeThemesProvider(workspace.id));
+      final themes = await ref.watch(knowledgeThemesProvider.future);
+      final project = await ref.watch(
+        projectKnowledgeProvider(workspace.path).future,
+      );
+      return composeKnowledgeContext(
+        themes: themes,
+        project: project,
+        disabled: disabled,
+      );
+    });
 
 /// Instruções da execução (R1–R3, R8, P11).
 const critiqueInstructions = '''
