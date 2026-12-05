@@ -9,6 +9,7 @@ import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../agents/widgets/agent_style.dart' show ToggleBox;
+import '../../critique/widgets/knowledge_section.dart';
 import '../../sessions/agent_names.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../specs/spec_file.dart' show SpecSubagent;
@@ -1076,6 +1077,9 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
         initiallyOpen: true,
         onChange: (l) => setState(() => _subagents = l),
       ),
+      // SPEC-115 R10: base de conhecimento da crítica (salva na hora, fora
+      // do config.yml). T5 passa `gateModes:` com o modo por gate (R11).
+      KnowledgeSection(workspace: widget.workspace),
     ],
   );
 }
