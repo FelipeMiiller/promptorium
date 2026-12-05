@@ -2,6 +2,41 @@
 
 Todas as mudanças relevantes do Promptorium.
 
+## [0.29.0] - 2026-12-05
+
+### Funcionalidades
+
+- **critique:** Contrato compartilhado da SPEC-115 (a31039f)
+- **critique:** Base de conhecimento do app e leitor (SPEC-115 R7–R9) (582012f)
+- **critique:** Seção Crítica de abordagem em Projeto › Configuração (SPEC-115 R10) (d1f950b)
+- **critique:** Tabela ApproachCritiques, migração v40 e linha do provedor (SPEC-115 T1) (79d2457)
+- **critique:** Modelos, schema, serviço, estado e widgets da crítica (SPEC-115 T1) (fdc49e3)
+- **critique:** Crítica usa a base de conhecimento real (T1 + T2) (4f5fd20)
+- **critique:** Disparo por gate e registro de riscos como DT/DP (SPEC-115 T5) (d8095cb)
+- **critique:** Crítica no mini planejamento e no plano antes de executar (SPEC-115 T4) (75a1c75)
+- **critique:** Crítica de abordagem no modal de decisão da etapa (SPEC-115 T3, R12) (a50cad5)
+- **critique:** Aba Decisões da spec com a crítica de abordagem (SPEC-115 T3, R13) (b0e8754)
+
+### Correções
+
+- **critique:** Selos de contagem e botões do risco não ocupam a largura toda (c245a2a)
+- **critique:** Não mostrar as chaves internas das opções (rec, alt1, plano) (04f4ba3)
+- **critique:** Decisões da spec reaproveitam a crítica depois de reabrir o app (cf56666)
+- **critique:** Falha da crítica de uma decisão tomada fica legível (1326415)
+- **critique:** Anel de foco não pinta mais o fundo de âmbar (8b15a86)
+
+### Documentação
+
+- **spec:** SPEC-115 crítica de abordagem nos gates de decisão (32881a7)
+- **spec:** SPEC-115 sem o gate do mock; a crítica lê o código (P11) (ea32857)
+- **spec:** SPEC-115 link do canvas (c925cb9)
+- **spec:** SPEC-115 telas do canvas (d456838)
+- **spec:** SPEC-115 seção Telas (646ad9b)
+- **spec:** SPEC-115 aprovada para implementar (0ab8003)
+- **critique:** Capturas do teste ponta a ponta da SPEC-115 (3b53a96)
+- **guia:** Crítica de abordagem (0c2e8f2)
+- **spec:** SPEC-115 concluída, com o ponta a ponta (d964ad1)
+
 ## [0.28.1] - 2026-11-27
 
 ### Correções
