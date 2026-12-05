@@ -1,6 +1,6 @@
 ---
 id: SPEC-115
-status: aprovada
+status: concluida
 versao: 0.29.0
 tipo: recurso
 issue: 463
@@ -137,13 +137,13 @@ Nenhuma.
 
 ## Critérios de aceite
 
-- [ ] No modal de decisão, cada opção mostra o selo e a crítica, com princípios citados por ID e fonte, sem atrasar a abertura nem bloquear as teclas `1`–`4`.
-- [ ] Nas Decisões da spec, no mini planejamento e no plano, a crítica aparece no modo configurado: automático, botão ou desligado.
-- [ ] Um princípio de `docs/arquitetura/` que contradiz a base do app prevalece na crítica.
-- [ ] A mesma entrada não roda de novo; "Criticar de novo" roda.
-- [ ] Um risco vira débito ou decisão pendente com o diálogo da SPEC-112 preenchido, e o ID aparece no risco.
-- [ ] Com o gate desligado ou com a execução falhando, o gate funciona como hoje.
-- [ ] A base do app não tem trechos copiados de livros.
+- [x] No modal de decisão, cada opção mostra o selo e a crítica, com princípios citados por ID e fonte, sem atrasar a abertura nem bloquear as teclas `1`–`4`.
+- [x] Nas Decisões da spec, no mini planejamento e no plano, a crítica aparece no modo configurado: automático, botão ou desligado.
+- [x] Um princípio de `docs/arquitetura/` que contradiz a base do app prevalece na crítica.
+- [x] A mesma entrada não roda de novo; "Criticar de novo" roda.
+- [x] Um risco vira débito ou decisão pendente com o diálogo da SPEC-112 preenchido, e o ID aparece no risco.
+- [x] Com o gate desligado ou com a execução falhando, o gate funciona como hoje.
+- [x] A base do app não tem trechos copiados de livros.
 
 ## Telas
 
@@ -158,3 +158,9 @@ Nenhuma.
 ![5 · Base de conhecimento e disparo](../mockups/spec-115/5-base-e-disparo.png)
 
 ![6 · Estados e registrar como débito](../mockups/spec-115/6-estados-e-debito.png)
+
+## Ponta a ponta
+
+Feito em 05/12/2026 no app compilado, com dados isolados e uma cópia da `calculadora-vidro`; prints em `docs/mockups/spec-115/e2e/` e guia em `docs/guia/critica-de-abordagem.md`. Cinco correções saíram do teste: chips esticados, chaves internas (rec, alt1) à mostra, crítica das Decisões rodando de novo após reiniciar, falha ilegível em item decidido e anel de foco que apagava controles transparentes.
+
+Pendências conhecidas: o modal de decisão gera as opções de novo depois de reiniciar o app (cache em memória, anterior a esta spec), então a crítica roda de novo; mudanças em `docs/arquitetura/` feitas fora do app só entram ao reabrir a configuração ou reiniciar.
