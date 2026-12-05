@@ -11,7 +11,14 @@ import '../../../ui/theme/motion.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_toast.dart';
+import '../../critique/critique_contract.dart';
+import '../../critique/critique_state.dart';
+import '../../critique/widgets/critique_badge.dart';
+import '../../critique/widgets/critique_button.dart';
+import '../../critique/widgets/critique_panel.dart';
+import '../../critique/widgets/knowledge_base_dialog.dart';
 import '../../sessions/session_manager.dart';
+import '../../specs/spec_service.dart';
 import '../board_rules.dart';
 import '../board_screen.dart' show openSession, specStepsProvider;
 import '../spec_runner.dart' show pendingEscalationProvider, specRunnerProvider;
@@ -19,6 +26,7 @@ import '../step_decision.dart';
 import '../step_decision_apply.dart';
 import '../step_decision_choices.dart';
 import '../step_decision_compiler.dart';
+import '../step_decision_critique.dart';
 import '../orchestrator/quota_diverter.dart';
 import 'duel_dialog.dart' show openDuelsProvider, showDuelDialog;
 import 'spec_canvas.dart' show attentionPulsePeriod;
@@ -86,9 +94,10 @@ Future<void> openStep(
       .firstOrNull;
   if (duel != null) return showDuelDialog(context, duel);
   // SPEC-109 R8: a step that waits for quota has nothing to decide.
-  final wait = ProviderScope.containerOf(context, listen: false)
-      .read(quotaDiverterProvider)
-      .waitOf(spec.id);
+  final wait = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(quotaDiverterProvider).waitOf(spec.id);
   if (wait != null && wait.step == step.id) {
     return showQuotaWait(context, spec);
   }
@@ -239,6 +248,13 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
   var _lastRow = 0;
   Timer? _advance;
 
+  /// SPEC-115 R12: the workspace and the spec text of the critique, the
+  /// result whose critiques were asked, and the tab of the preview.
+  Workspace? _workspace;
+  String? _specText;
+  StepDecisionResult? _critiqued;
+  var _critiqueTab = false;
+
   Spec get _spec => widget.spec;
   StepView get _step => widget.step;
   StepDecisionTarget get _target => (_spec.id, _step.id);
@@ -310,6 +326,7 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     unawaited(_options.generate(_spec, _step));
     if (_state.result case final result? when result.error == null) {
       _showDecisions();
+      _loadCritiquesSoon();
     } else {
       _syncOther();
     }
@@ -361,6 +378,99 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     const first = _firstRowMs / _sequenceMs;
     if (_sequence.value > first) unawaited(_sequence.forward(from: first));
     setState(_showDecisions);
+    _loadCritiquesSoon();
+  }
+
+  // --- SPEC-115 R12 · crítica de abordagem ----------------------------------
+
+  CritiqueTarget _critiqueTarget(int index) =>
+      stepDecisionCritiqueTarget(_spec, _step.id, index, _decisions.length);
+
+  CritiqueController _critiqueOf(int index) =>
+      ref.read(critiqueControllerProvider(_critiqueTarget(index)).notifier);
+
+  /// After the frame that shows the options: the build already watches the
+  /// critique of each decision, so the opening never waits for it (R12).
+  void _loadCritiquesSoon() => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(_loadCritiques()),
+  );
+
+  /// Starts (or shows the stored) critique of every decision, in the mode of
+  /// the gate (R11). Never throws: the modal works the same without it (R3).
+  Future<void> _loadCritiques() async {
+    if (!mounted) return;
+    final result = _state.result;
+    if (result == null ||
+        result.error != null ||
+        result.decisions.isEmpty ||
+        identical(result, _critiqued)) {
+      return;
+    }
+    _critiqued = result;
+    try {
+      final ws = _workspace ??= await ref
+          .read(workspacesRepoProvider)
+          .getById(_spec.workspaceId);
+      if (ws == null || !mounted || !identical(_state.result, result)) return;
+      final text = _specText ??= _readSpec(ws);
+      for (var i = 0; i < result.decisions.length; i++) {
+        final request = stepDecisionCritiqueRequest(
+          workspace: (id: ws.id, path: ws.path),
+          spec: _spec,
+          step: _step,
+          result: result,
+          index: i,
+          specText: text,
+        );
+        unawaited(_critiqueOf(i).load(request));
+      }
+    } catch (e) {
+      debugPrint('crítica da decisão: $e');
+    }
+  }
+
+  String _readSpec(Workspace ws) {
+    try {
+      return ref.read(specServiceProvider).readSync(ws, _spec) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// The critique of each decision, while the options are on the screen:
+  /// watching keeps them alive, and closing the modal cancels them (R16).
+  List<CritiqueState> _watchCritiques(StepDecisionState state) => [
+    if (state.status == StepDecisionStatus.ready)
+      for (var i = 0; i < _decisions.length; i++)
+        ref.watch(critiqueControllerProvider(_critiqueTarget(i))),
+  ];
+
+  /// The gate is in the Botão mode (R11): "Criticar abordagem" shows.
+  bool get _critiqueButtonMode =>
+      ref.watch(
+        critiqueGateModeProvider((
+          workspaceId: _spec.workspaceId,
+          gate: CritiqueGate.stepDecision,
+        )),
+      ) ==
+      CritiqueGateMode.button;
+
+  /// "Crítica" of the preview, on the option of [row].
+  void _showCritique(int row) {
+    setState(() {
+      _critiqueTab = true;
+      _lastRow = row;
+    });
+    _rows[row].requestFocus();
+  }
+
+  Future<void> _openKnowledgeBase() async {
+    final ws = _workspace ??= await ref
+        .read(workspacesRepoProvider)
+        .getById(_spec.workspaceId);
+    if (ws == null || !mounted) return;
+    await showKnowledgeBaseDialog(context, ws);
+    _keepFocus();
   }
 
   /// Goes to the first open decision and puts the focus on the list, unless
@@ -636,6 +746,7 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     final state = ref.watch(stepDecisionProvider(_target));
     ref.listen(stepDecisionProvider(_target), _onState);
     ref.watch(stepDecisionChoicesProvider.select((m) => m[_key]));
+    final critiques = _watchCritiques(state);
     final size = MediaQuery.sizeOf(context);
     final number = stepNumber(_step.id);
     final compiling = _phase == StepDecisionPhase.compile;
@@ -683,8 +794,11 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
                   ),
                   Expanded(
                     child: compiling
-                        ? widget.compileBuilder(context, _compileRequest(state))
-                        : _body(state, size),
+                        ? widget.compileBuilder(
+                            context,
+                            _compileRequest(state, critiques),
+                          )
+                        : _body(state, size, critiques),
                   ),
                   if (!compiling)
                     StepDecisionFooter(
@@ -706,39 +820,132 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     );
   }
 
-  StepDecisionCompileRequest _compileRequest(StepDecisionState state) =>
-      StepDecisionCompileRequest(
-        spec: _spec,
-        step: _step,
-        summary: state.result?.summary ?? '',
-        decisions: _decisions,
-        choices: _reviewed,
-        onBack: _back,
-        onChange: _goTo,
-        onClose: _close,
-        onSubmit: _submit,
-        opened: _opened,
-        onOpenSession: _sessionAction,
-      );
+  StepDecisionCompileRequest _compileRequest(
+    StepDecisionState state,
+    List<CritiqueState> critiques,
+  ) => StepDecisionCompileRequest(
+    spec: _spec,
+    step: _step,
+    summary: state.result?.summary ?? '',
+    decisions: _decisions,
+    choices: _reviewed,
+    onBack: _back,
+    onChange: _goTo,
+    onClose: _close,
+    onSubmit: _submit,
+    opened: _opened,
+    onOpenSession: _sessionAction,
+    critiques: {
+      for (final c in _reviewed)
+        c.decision: ?stepDecisionChosenCritique(
+          c,
+          c.decision < _decisions.length ? _decisions[c.decision] : null,
+          c.decision < critiques.length ? critiques[c.decision] : null,
+        ),
+    },
+  );
 
   VoidCallback? get _sessionAction =>
       _step.sessionId == null ? null : _openSession;
 
-  Widget _body(StepDecisionState state, Size size) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(child: _optionsColumn(state)),
-      if (size.width > _modalWidth)
-        StepDecisionEnter(
-          sequence: _sequence,
-          startMs: _previewMs,
-          totalMs: _sequenceMs,
-          child: _previewColumn(state),
-        ),
-    ],
-  );
+  Widget _body(
+    StepDecisionState state,
+    Size size,
+    List<CritiqueState> critiques,
+  ) {
+    final critique = _index < critiques.length ? critiques[_index] : null;
+    final preview = size.width > _modalWidth;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _optionsColumn(state, critique)),
+        if (preview)
+          StepDecisionEnter(
+            sequence: _sequence,
+            startMs: _previewMs,
+            totalMs: _sequenceMs,
+            child: _previewColumn(state, critique),
+          ),
+      ],
+    );
+  }
 
-  Widget _optionsColumn(StepDecisionState state) {
+  /// The badge of the option of [row] (R12): skeleton while generating, the
+  /// severity when ready, nothing otherwise.
+  Widget? _badge(CritiqueState? critique, int row) {
+    if (critique == null) return null;
+    final key = stepDecisionCritiqueOption(row);
+    final shows =
+        critique.isGenerating ||
+        (critique.isReady && critique.critique!.option(key) != null);
+    if (!shows) return null;
+    return CritiqueBadge.forOption(
+      critique,
+      key,
+      key: ValueKey('step-decision-critique-badge-${row + 1}'),
+      onTap: () => _showCritique(row),
+    );
+  }
+
+  String? _critiqueLabel(CritiqueState? critique, int row) {
+    if (critique == null) return null;
+    if (critique.isGenerating) return 'crítica: gerando';
+    final o = critique.isReady
+        ? critique.critique!.option(stepDecisionCritiqueOption(row))
+        : null;
+    return o == null ? null : 'crítica: ${o.severity.label.toLowerCase()}';
+  }
+
+  /// Under the options (R11, R12, R16): "Criticar abordagem" in the Botão
+  /// mode, the generating line, the failure with "Tentar de novo", or the
+  /// overall reading. Off: nothing.
+  Widget _critiqueBlock(CritiqueState? critique) {
+    if (critique == null) return const SizedBox.shrink();
+    final c = _critiqueOf(_index);
+    final button = _critiqueButtonMode;
+    final Widget child = switch (critique.status) {
+      CritiqueStatus.off => const SizedBox.shrink(),
+      // Automático antes de a execução começar: nada ainda.
+      CritiqueStatus.idle when !button => const SizedBox.shrink(),
+      CritiqueStatus.idle => Align(
+        alignment: Alignment.centerLeft,
+        child: CritiqueButton.forState(
+          critique,
+          onPressed: () => unawaited(c.request()),
+        ),
+      ),
+      CritiqueStatus.generating => Row(
+        key: const ValueKey('step-decision-critique-generating'),
+        children: [
+          const Expanded(
+            child: Text(
+              'Criticando as opções… as teclas já funcionam.',
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+          ),
+          CritiqueActionButton(
+            key: const ValueKey('step-decision-critique-cancel'),
+            label: 'Parar',
+            onTap: c.cancel,
+          ),
+        ],
+      ),
+      CritiqueStatus.failed => CritiquePanel(
+        state: critique,
+        onRetry: () => unawaited(c.retry()),
+      ),
+      CritiqueStatus.ready => _CritiqueOverall(
+        text: critique.critique!.overall,
+      ),
+    };
+    if (critique.isOff) return child;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: child,
+    );
+  }
+
+  Widget _optionsColumn(StepDecisionState state, CritiqueState? critique) {
     final decision = state.status == StepDecisionStatus.ready
         ? _decision
         : null;
@@ -823,6 +1030,8 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
                           chosen: chosen == i,
                           onTap: () => _choose(i),
                           onFocusChange: (f) => _onRowFocus(i, f),
+                          badge: _badge(critique, i),
+                          critiqueLabel: _critiqueLabel(critique, i),
                         ),
                       ),
                     if (state.status != StepDecisionStatus.loading ||
@@ -842,6 +1051,7 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
                               _onRowFocus(stepDecisionOtherRow, f),
                         ),
                       ),
+                    if (options.isNotEmpty) _critiqueBlock(critique),
                   ],
                 ),
               ),
@@ -852,10 +1062,45 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     );
   }
 
+  /// The "Crítica" tab (R12, R16): the critique of the previewed option,
+  /// with the risks, the principles and "Criticar de novo".
+  Widget _critiqueTabBody(CritiqueState state, StepDecisionOption? option) {
+    const note = TextStyle(fontSize: 12, color: AppColors.textSecondary);
+    final c = _critiqueOf(_index);
+    if (option == null) {
+      return const Text(
+        'Outra resposta não tem crítica: é a sua própria resposta.',
+        style: note,
+      );
+    }
+    return switch (state.status) {
+      CritiqueStatus.ready || CritiqueStatus.generating => CritiquePanel(
+        state: state,
+        optionKey: stepDecisionCritiqueOption(_previewRow),
+        showOverall: false,
+        onRecritique: () => unawaited(c.recritique()),
+        onCancel: c.cancel,
+        onOpenKnowledgeBase: () => unawaited(_openKnowledgeBase()),
+      ),
+      CritiqueStatus.failed => const Text(
+        'A crítica falhou; tente de novo embaixo das opções. Escolher '
+        'continua liberado.',
+        style: note,
+      ),
+      CritiqueStatus.idle => Text(
+        _critiqueButtonMode
+            ? 'Peça a crítica em "Criticar abordagem", embaixo das opções.'
+            : 'A crítica desta opção aparece aqui.',
+        style: note,
+      ),
+      CritiqueStatus.off => const SizedBox.shrink(),
+    };
+  }
+
   /// The focused row, or the chosen one, or the last one that had the focus.
   int get _previewRow => _focusedRow ?? _chosenRow ?? _lastRow;
 
-  Widget _previewColumn(StepDecisionState state) {
+  Widget _previewColumn(StepDecisionState state, CritiqueState? critique) {
     final rows =
         ref.watch(specStepsProvider(_spec.workspaceId)).value ??
         const <SpecStep>[];
@@ -867,9 +1112,51 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
     final row = _previewRow;
     final option = row < options.length ? options[row] : null;
     final hasAnswer = _otherOpen || option != null;
+    // SPEC-115 R12: "Crítica" beside "Como a etapa fica"; off = as before.
+    final tabs = critique != null && !critique.isOff && options.isNotEmpty;
+    final onCritique = tabs && _critiqueTab;
+    final caption = onCritique
+        ? (option == null ? 'outra resposta' : 'da opção ${row + 1}')
+        : hasAnswer
+        ? (option == null
+              ? 'outra resposta'
+              : 'opção ${row + 1} · ${option.kind.label.toLowerCase()}')
+        : null;
+    final Widget title = tabs
+        ? Semantics(
+            container: true,
+            role: SemanticsRole.tabBar,
+            explicitChildNodes: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: _PreviewTab(
+                    key: const ValueKey('step-decision-tab-step'),
+                    label: 'Como a etapa fica',
+                    selected: !onCritique,
+                    onTap: () => setState(() => _critiqueTab = false),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: _PreviewTab(
+                    key: const ValueKey('step-decision-tab-critique'),
+                    label: 'Crítica',
+                    selected: onCritique,
+                    onTap: () => setState(() => _critiqueTab = true),
+                  ),
+                ),
+              ],
+            ),
+          )
+        : const Text(
+            'Como a etapa fica',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          );
     return Semantics(
       container: true,
-      label: 'Como a etapa fica',
+      label: onCritique ? 'Crítica' : 'Como a etapa fica',
       child: Container(
         key: const ValueKey('step-decision-preview'),
         width: _previewWidth,
@@ -881,67 +1168,179 @@ class _StepDecisionDialogState extends ConsumerState<StepDecisionDialog>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                const Text(
-                  'Como a etapa fica',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+            if (tabs) ...[
+              Align(alignment: Alignment.centerLeft, child: title),
+              if (caption != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  caption,
+                  key: const ValueKey('step-decision-preview-caption'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                if (hasAnswer)
-                  Expanded(
-                    child: Text(
-                      option == null
-                          ? 'outra resposta'
-                          : 'opção ${row + 1} · '
-                                '${option.kind.label.toLowerCase()}',
-                      key: const ValueKey('step-decision-preview-caption'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
+              ],
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  title,
+                  const SizedBox(width: 8),
+                  if (caption != null)
+                    Expanded(
+                      child: Text(
+                        caption,
+                        key: const ValueKey('step-decision-preview-caption'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
             const SizedBox(height: 10),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.duration(context, AppMotion.quick),
-                layoutBuilder: (current, previous) => Stack(
-                  fit: StackFit.expand,
-                  children: [...previous, ?current],
-                ),
+            if (onCritique)
+              Expanded(
                 child: SingleChildScrollView(
-                  key: ValueKey(
-                    hasAnswer ? (_index, option == null ? -1 : row) : 'vazio',
+                  key: const ValueKey('step-decision-critique'),
+                  child: _critiqueTabBody(critique, option),
+                ),
+              )
+            else
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: AppMotion.duration(context, AppMotion.quick),
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [...previous, ?current],
                   ),
-                  child: hasAnswer
-                      ? StepDecisionPreview(
-                          option,
-                          step: _step,
-                          steps: steps,
-                          answer: _other.text,
-                        )
-                      : const Text(
-                          'A prévia aparece junto com as opções.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                  child: SingleChildScrollView(
+                    key: ValueKey(
+                      hasAnswer ? (_index, option == null ? -1 : row) : 'vazio',
+                    ),
+                    child: hasAnswer
+                        ? StepDecisionPreview(
+                            option,
+                            step: _step,
+                            steps: steps,
+                            answer: _other.text,
+                          )
+                        : const Text(
+                            'A prévia aparece junto com as opções.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
+}
+
+/// "Leitura geral da crítica" under the options (R12).
+class _CritiqueOverall extends StatelessWidget {
+  const _CritiqueOverall({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.trim().isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: const ValueKey('step-decision-critique-overall'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.lilac.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.lilac.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: const Text(
+              'LEITURA GERAL DA CRÍTICA',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: AppColors.lilac,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: AppColors.text,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tab of the preview: "Como a etapa fica" or "Crítica" (R12), with the
+/// focus ring of the critique.
+class _PreviewTab extends StatelessWidget {
+  const _PreviewTab({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    role: SemanticsRole.tab,
+    selected: selected,
+    child: CritiqueFocusable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.surfaceRaisedSolid : null,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: selected ? AppColors.borderHover : Colors.transparent,
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? AppColors.text : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// `Ctrl+Enter` inside the Compilar phase.
