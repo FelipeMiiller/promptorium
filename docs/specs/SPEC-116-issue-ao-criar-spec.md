@@ -52,7 +52,16 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
   - o primeiro parágrafo do Objetivo;
   - `Arquivo:` com o link do arquivo da spec no repositório (na branch da spec enquanto ela não chegou à branch padrão; depois, na branch padrão, R13);
   - `## Requisitos`, com os grupos `###` da spec e a faixa de IDs de cada um (ex.: "**Gates (R11–R16):** …"), em vez de um checklist item por item;
-  - `## Decisões` com as decididas em uma linha cada, e `## Perguntas em aberto` quando houver;
+  - `### Uma spec, uma issue
+
+- R16 · **A issue sempre nasce de uma spec.** O app só cria issue a partir de uma spec, e cada spec tem no máximo uma issue. Não há "Criar issue" solto, nem issue por tarefa (T1…Tn), nem por etapa: as filhas de uma spec pai usam a issue da pai, e os PRs filhos não levam `Closes` (já é assim no projeto). Uma issue que existe sem spec só entra no app por "Importar issues" (SPEC-074), que cria a spec dela; a ligação continua 1-1.
+- R17 · **A ligação não quebra.**
+  - "Criar issue" e a criação automática conferem de novo, logo antes de criar, se a spec ainda não tem `issue:`; duas criações ao mesmo tempo para a mesma spec não abrem duas issues (exclusivo, como a SPEC-074 R4).
+  - Se a criação deu certo na hospedagem mas o `issue: N` não pôde ser gravado (arquivo sumiu, conflito), o app não cria outra na próxima tentativa: procura a issue pelo marcador oculto `promptorium:spec SPEC-NNN` no corpo e liga a que já existe.
+  - Duas specs com o mesmo `issue: N` (ex.: uma spec copiada) viram aviso de estrutura nas duas, com "Desligar desta spec"; a sincronização (R11–R15) não roda para nenhuma das duas até resolver.
+  - O app nunca troca o `issue:` de uma spec sozinho.
+
+## Decisões` com as decididas em uma linha cada, e `## Perguntas em aberto` quando houver;
   - `## Tarefas` com T1…Tn em uma linha cada;
   - `## Telas` (R10).
 
@@ -82,14 +91,15 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - P3 · **Conteúdo.** **Decidido (05/12):** milestone da versão, labels configuráveis, telas e atualização do corpo quando a spec muda.
 - P4 · **Formato do corpo.** **Decidido (05/12):** o formato das issues que o projeto já escreve à mão (R7), não o checklist da SPEC-074.
 - P5 · **Telas sem depender de ferramenta ou agente.** **Decidido (05/12):** a fonte é o repositório (`docs/mockups/spec-NNN/`), com PNG ou HTML feitos pelo Claude Code, pelo Codex, por outro agente ou à mão, inclusive depois da issue criada (R10, R12). O app renderiza o HTML para PNG. O Claude Design sai de uso em 14/12/2026.
-- P6 · **Milestone que não existe.** Recomendação: criar. Alternativa: deixar sem milestone e avisar.
-- P7 · **Corpo editado à mão.** Recomendação: não sobrescrever e comentar (R11). Alternativa: sobrescrever sempre.
-- P8 · **Onde mora a configuração.** Recomendação: no `config.yml` (versionado, vale para o time), como o resto de `issues:`. Alternativa: preferência local do app.
-- P9 · **Commitar os PNGs gerados.** Recomendação: sim, na branch da spec, porque a URL fixada no SHA precisa do arquivo no remote (R10). Alternativa: anexar como upload da hospedagem; o GitLab aceita pela API, mas o GitHub não tem API de anexo de issue, então as duas hospedagens ficariam diferentes.
+- P6 · **Uma spec, uma issue.** **Decidido (05/12):** a issue sempre depende de uma spec, para não quebrar o 1-1 (R16, R17).
+- P7 · **Milestone que não existe.** Recomendação: criar. Alternativa: deixar sem milestone e avisar.
+- P8 · **Corpo editado à mão.** Recomendação: não sobrescrever e comentar (R11). Alternativa: sobrescrever sempre.
+- P9 · **Onde mora a configuração.** Recomendação: no `config.yml` (versionado, vale para o time), como o resto de `issues:`. Alternativa: preferência local do app.
+- P10 · **Commitar os PNGs gerados.** Recomendação: sim, na branch da spec, porque a URL fixada no SHA precisa do arquivo no remote (R10). Alternativa: anexar como upload da hospedagem; o GitLab aceita pela API, mas o GitHub não tem API de anexo de issue, então as duas hospedagens ficariam diferentes.
 
 ## Perguntas em aberto
 
-- P6 a P9 aguardam confirmação.
+- P7 a P10 aguardam confirmação.
 
 ## Fora do escopo
 
@@ -97,6 +107,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - Sincronizar no sentido contrário (issue editada → spec).
 - Fechar ou reabrir a issue a partir do status da spec (o fechamento continua pelo `Closes #N`).
 - Projects do GitHub e boards do GitLab.
+- Issues que agrupam várias specs (épicos, issues-mãe e sub-issues): continuam manuais, fora do 1-1 que o app mantém.
 - Rodar o Protótipo (SPEC-022) no Codex: hoje o fluxo `prototype` só roda no Claude Code. A issue já aceita telas feitas pelo Codex em outra sessão; liberar o Protótipo no Codex fica para uma spec própria.
 
 ## Design
@@ -113,7 +124,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 ## Tarefas
 
 - T1 · **Cliente GitLab e interface** (R1–R3): `IssueHostClient`, `GitlabIssues` pelo `glab`, diagnóstico sem o caso "GitLab ainda não", import, estado, `Closes #N` no MR e comentário. Verificar: testes dos dois clientes com `run` falso e da disponibilidade.
-- T2 · **Configuração e Nova spec** (R4–R6): chaves novas no `config.yml`, seção Issues, caixa e resumo no rodapé, criação em segundo plano e aviso de falha. Verificar: testes do config, de widget da Nova spec nos três modos e da falha.
+- T2 · **Configuração e Nova spec** (R4–R6, R16, R17): chaves novas no `config.yml`, seção Issues, caixa e resumo no rodapé, criação em segundo plano e aviso de falha. Verificar: testes do config, de widget da Nova spec nos três modos e da falha.
 - T3 · **Corpo, milestone, labels e telas** (R7–R10). Verificar: testes de montagem do corpo no formato do projeto (com a SPEC-115 como fixture), da escolha das telas (seção `## Telas` e pasta), da renderização de HTML com CSS relativo, das URLs fixadas no SHA (GitHub e GitLab) e da criação de milestone e label.
 - T4 · **Sincronização** (R11–R15). Verificar: testes das telas que chegam depois, do debounce, da detecção de edição manual, da troca de links depois do merge e do resumo por ID.
 - T5 · **Ponta a ponta** no app compilado, com um repositório de teste no GitHub e outro no GitLab, e o guia de uso. Verificar: prints e relatório.
@@ -126,6 +137,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Quem desenha po
 - [ ] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
 - [ ] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
 - [ ] Telas commitadas depois da issue criada, por qualquer agente, entram na seção `## Telas` sem tocar no resto do corpo.
+- [ ] Nenhuma issue é criada sem spec; uma spec nunca ganha duas issues, nem com duas criações ao mesmo tempo ou depois de uma falha ao gravar o `issue:`.
 - [ ] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
 - [ ] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
 - [ ] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
