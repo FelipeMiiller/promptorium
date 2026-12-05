@@ -22,6 +22,13 @@ import '../debts/debt_actions.dart';
 import '../debts/debt_detector.dart';
 import '../debts/debt_interview.dart';
 import '../debts/debt_table.dart';
+import '../cost/cost_format.dart' show spokenTokens;
+import '../critique/critique_models.dart' show ApproachCritique;
+import '../critique/critique_service.dart';
+import '../critique/critique_state.dart';
+import '../critique/widgets/critique_badge.dart';
+import '../critique/widgets/critique_button.dart';
+import '../critique/widgets/critique_panel.dart';
 import '../debts/widgets/question_debt_actions.dart';
 import '../ideas/widgets/idea_field.dart';
 import '../issues/issue_refine.dart';
@@ -34,6 +41,7 @@ import 'new_spec_dialog.dart';
 import 'spec_draft.dart';
 import 'spec_planner.dart';
 import 'spec_prints.dart';
+import 'widgets/plan_critique_section.dart';
 import 'widgets/print_cards.dart';
 
 /// "Nova spec" from anywhere (SPEC-039 R1): the Specs screen, on the idea.
@@ -989,6 +997,7 @@ class _MiniPlanning extends ConsumerWidget {
               ),
               Expanded(
                 child: _Conversation(
+                  workspace: (id: workspace.id, path: workspace.path),
                   messages: data.messages,
                   prints: data.prints,
                   busy: busy,
@@ -1029,6 +1038,7 @@ class _MiniPlanning extends ConsumerWidget {
 
 class _Conversation extends StatefulWidget {
   const _Conversation({
+    required this.workspace,
     required this.messages,
     this.prints = const [],
     required this.busy,
@@ -1037,6 +1047,8 @@ class _Conversation extends StatefulWidget {
     required this.onRetry,
   });
 
+  /// SPEC-115 R14: where the critique of the questions runs.
+  final CritiqueWorkspace workspace;
   final List<PlanMessage> messages;
 
   /// Shown with the first message of the person (SPEC-083 R6).
@@ -1089,6 +1101,19 @@ class _ConversationState extends State<_Conversation> {
     final lastPlanner = msgs.lastIndexWhere((m) => !m.fromUser);
     final firstUser = msgs.indexWhere((m) => m.fromUser);
     // Measured, not estimated: a lazy list stops short of the real end.
+    // One group: Tab walks the conversation (the critique of each question
+    // included, SPEC-115 R14) before the draft beside it.
+    return FocusTraversalGroup(
+      child: _scrollView(msgs, idle, lastPlanner, firstUser),
+    );
+  }
+
+  Widget _scrollView(
+    List<PlanMessage> msgs,
+    bool idle,
+    int lastPlanner,
+    int firstUser,
+  ) {
     return SingleChildScrollView(
       key: const ValueKey('new-spec-conversation'),
       controller: _scroll,
@@ -1102,6 +1127,12 @@ class _ConversationState extends State<_Conversation> {
               prints: i == firstUser ? widget.prints : const [],
               canAnswer: idle && i == lastPlanner,
               onSuggestion: widget.onSuggestion,
+              critiqueOf: (q) => miniPlanningCritiqueRequest(
+                workspace: widget.workspace,
+                messages: msgs,
+                messageIndex: i,
+                questionIndex: q,
+              ),
             ),
             const SizedBox(height: 16),
           ],
@@ -1138,12 +1169,16 @@ class _Message extends StatelessWidget {
     this.prints = const [],
     required this.canAnswer,
     required this.onSuggestion,
+    this.critiqueOf,
   });
 
   final PlanMessage message;
   final List<SpecPrint> prints;
   final bool canAnswer;
   final ValueChanged<String> onSuggestion;
+
+  /// SPEC-115 R14: the critique of the options of question `i`.
+  final CritiqueRequest? Function(int question)? critiqueOf;
 
   @override
   Widget build(BuildContext context) {
@@ -1223,10 +1258,12 @@ class _Message extends StatelessWidget {
             ],
             for (final (index, question) in m.questions.indexed) ...[
               const SizedBox(height: 10),
-              _QuestionBlock(
+              PlannerQuestionBlock(
                 index: index,
                 question: question,
                 canAnswer: canAnswer,
+                critique: critiqueOf?.call(index),
+                onOpenKnowledgeBase: () => openCritiqueKnowledgeBase(context),
                 // The bubble is plain text: no `**` of the question or option.
                 onAnswer: (option) => onSuggestion(
                   '${plainMarkdown(question.text)}\n\n'
@@ -1259,12 +1296,18 @@ class _Message extends StatelessWidget {
 }
 
 /// SPEC-091 R1: one planner question with its options right under it.
-class _QuestionBlock extends StatelessWidget {
-  const _QuestionBlock({
+/// SPEC-115 R14: with [critique], the critique of the options lives inside
+/// the block (the seal by each option, "Criticar abordagem" in the Botão
+/// mode, the states of R16). Answering never waits for it (R3).
+class PlannerQuestionBlock extends ConsumerStatefulWidget {
+  const PlannerQuestionBlock({
+    super.key,
     required this.index,
     required this.question,
     required this.canAnswer,
     required this.onAnswer,
+    this.critique,
+    this.onOpenKnowledgeBase,
   });
 
   final int index;
@@ -1272,41 +1315,218 @@ class _QuestionBlock extends StatelessWidget {
   final bool canAnswer;
   final ValueChanged<String> onAnswer;
 
+  /// The critique of the options; null = none (a question without options).
+  final CritiqueRequest? critique;
+
+  /// The link of "Só a base do app" (R16).
+  final VoidCallback? onOpenKnowledgeBase;
+
   @override
-  Widget build(BuildContext context) => Container(
-    key: ValueKey('new-spec-question-$index'),
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-    decoration: BoxDecoration(
-      color: AppColors.surfaceRaised,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppMarkdown(data: question.text),
-        if (canAnswer && question.options.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+  ConsumerState<PlannerQuestionBlock> createState() =>
+      _PlannerQuestionBlockState();
+}
+
+class _PlannerQuestionBlockState extends ConsumerState<PlannerQuestionBlock> {
+  bool _expanded = false;
+
+  CritiqueTarget? get _target => switch (widget.critique) {
+    final r? => critiqueTargetOf(r),
+    null => null,
+  };
+
+  /// Only a question that can still be answered asks for its critique: an
+  /// old one keeps what it had while on screen, and reopening the draft
+  /// never runs the critique of past questions.
+  void _load() {
+    final r = widget.critique;
+    if (r != null && widget.canAnswer) {
+      loadCritiqueAfterFrame(ref, r, mounted: () => mounted);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(PlannerQuestionBlock old) {
+    super.didUpdateWidget(old);
+    final moved = switch (old.critique) {
+      final r? => critiqueTargetOf(r) != _target,
+      null => _target != null,
+    };
+    if (moved) _expanded = false;
+    if (moved || (widget.canAnswer && !old.canAnswer)) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = _target;
+    final state = target == null
+        ? CritiqueState.off
+        : ref.watch(critiqueControllerProvider(target));
+    CritiqueController controller() =>
+        ref.read(critiqueControllerProvider(target!).notifier);
+    final critique = state.isReady ? state.critique! : null;
+    final principles = <String>{
+      for (final o in critique?.options ?? const [])
+        for (final p in o.principles)
+          if (p.applies) p.id,
+    }.take(4).toList();
+    // One group per question: Tab visits its stops (the critique, the
+    // options) before leaving the block.
+    return FocusTraversalGroup(
+      child: _block(context, state, controller, critique, principles),
+    );
+  }
+
+  Widget _block(
+    BuildContext context,
+    CritiqueState state,
+    CritiqueController Function() controller,
+    ApproachCritique? critique,
+    List<String> principles,
+  ) {
+    final index = widget.index;
+    final question = widget.question;
+    return Container(
+      key: ValueKey('new-spec-question-$index'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final option in question.options)
-                _OptionButton(
-                  key: ValueKey('new-spec-question-$index-$option'),
-                  label: plainMarkdown(option),
-                  semanticLabel:
-                      '${plainMarkdown(question.text)} · '
-                      '${plainMarkdown(option)}',
-                  onTap: () => onAnswer(option),
+              Expanded(child: AppMarkdown(data: question.text)),
+              if (widget.canAnswer && state.status == CritiqueStatus.idle) ...[
+                const SizedBox(width: 8),
+                CritiqueButton.forState(
+                  state,
+                  key: ValueKey('new-spec-question-$index-critique'),
+                  onPressed: () => controller().request(),
                 ),
+              ] else if (critique != null) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'criticado · ${spokenTokens(critique.tokens)}',
+                    key: ValueKey('new-spec-question-$index-critiqued'),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
+          if (widget.canAnswer && question.options.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, option) in question.options.indexed)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: _OptionButton(
+                          key: ValueKey('new-spec-question-$index-$option'),
+                          label: plainMarkdown(option),
+                          semanticLabel:
+                              '${plainMarkdown(question.text)} · '
+                              '${plainMarkdown(option)}',
+                          onTap: () => widget.onAnswer(option),
+                        ),
+                      ),
+                      if (state.isGenerating ||
+                          critique?.option('${i + 1}') != null) ...[
+                        const SizedBox(width: 6),
+                        CritiqueBadge.forOption(
+                          state,
+                          '${i + 1}',
+                          key: ValueKey(
+                            'new-spec-question-$index-badge-${i + 1}',
+                          ),
+                          onTap: () => setState(() => _expanded = true),
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
+          ],
+          if (state.isGenerating || state.isFailed) ...[
+            const SizedBox(height: 10),
+            CritiquePanel(
+              state: state,
+              onRetry: () => controller().retry(),
+              onCancel: () => controller().cancel(),
+              onOpenKnowledgeBase: widget.onOpenKnowledgeBase,
+            ),
+          ] else if (critique != null && _expanded) ...[
+            const SizedBox(height: 10),
+            CritiquePanel(
+              state: state,
+              onRecritique: () => controller().recritique(),
+              onOpenKnowledgeBase: widget.onOpenKnowledgeBase,
+            ),
+            const SizedBox(height: 8),
+            CritiqueActionButton(
+              key: ValueKey('new-spec-question-$index-critique-toggle'),
+              label: 'Esconder a crítica',
+              onTap: () => setState(() => _expanded = false),
+            ),
+          ] else if (critique != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final id in principles)
+                        Text(
+                          id,
+                          style: const TextStyle(
+                            fontFamily: AppFonts.mono,
+                            fontSize: 11.5,
+                            color: AppColors.lilac,
+                          ),
+                        ),
+                      if (state.semBaseDoProjeto)
+                        CritiqueOnlyAppBaseLink(
+                          onOpen: widget.onOpenKnowledgeBase,
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                CritiqueActionButton(
+                  key: ValueKey('new-spec-question-$index-critique-toggle'),
+                  label: 'Ver crítica completa',
+                  onTap: () => setState(() => _expanded = true),
+                ),
+              ],
+            ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// [text] without inline Markdown marks (`**bold**`, `*em*`, `` `code` ``,

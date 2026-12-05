@@ -10,9 +10,11 @@ import '../../core/claude/claude_event.dart';
 import '../../core/claude/claude_process.dart' show ImagePart;
 import '../../core/providers/structured_run.dart';
 import '../../data/providers.dart';
+import '../critique/critique_contract.dart';
+import '../critique/critique_service.dart';
 import '../debts/debt_interview.dart';
 import '../issues/issue_refine.dart';
-import '../project/project_plan.dart' show PlanQuestion;
+import '../project/project_plan.dart' show PlanMessage, PlanQuestion;
 import '../project/project_planner.dart' show ProjectPlanner;
 import '../project/project_config.dart';
 import '../sessions/session_manager.dart' show sessionIdGeneratorProvider;
@@ -175,6 +177,45 @@ parseSpecPlannerResult(Result r) {
     prints: [
       if (m['prints'] case final List l)
         for (final x in l) PrintNote.fromJson(x),
+    ],
+  );
+}
+
+/// SPEC-115 R14 · A crítica das opções de uma pergunta do Planner (SPEC-091):
+/// a pergunta [questionIndex] da mensagem [messageIndex] de [messages]. A
+/// spec ainda não existe (sem `specId`); o contexto é a conversa até essa
+/// mensagem, que não muda depois: a mesma pergunta reaproveita a crítica
+/// guardada (R5). Null quando a pergunta não tem opções.
+CritiqueRequest? miniPlanningCritiqueRequest({
+  required CritiqueWorkspace workspace,
+  required List<PlanMessage> messages,
+  required int messageIndex,
+  required int questionIndex,
+}) {
+  if (messageIndex < 0 || messageIndex >= messages.length) return null;
+  final questions = messages[messageIndex].questions;
+  if (questionIndex < 0 || questionIndex >= questions.length) return null;
+  final question = questions[questionIndex];
+  if (question.options.isEmpty) return null;
+  final b = StringBuffer(
+    'Mini planejamento de uma spec nova: o Planner fez esta pergunta antes '
+    'de escrever a spec. A conversa até aqui:\n',
+  );
+  for (final m in messages.take(messageIndex + 1)) {
+    if (m.error) continue;
+    b
+      ..writeln()
+      ..writeln('${m.fromUser ? 'Pessoa' : 'Planner'}: ${m.text.trim()}');
+  }
+  return CritiqueRequest(
+    workspace: workspace,
+    gate: CritiqueGate.miniPlanning,
+    itemKey: 'm$messageIndex-q$questionIndex',
+    title: question.text.trim(),
+    context: b.toString().trim(),
+    options: [
+      for (final (i, o) in question.options.indexed)
+        CritiqueOption(key: '${i + 1}', title: o.trim()),
     ],
   );
 }

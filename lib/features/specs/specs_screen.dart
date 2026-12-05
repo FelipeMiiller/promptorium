@@ -34,6 +34,7 @@ import '../debts/debt_interview.dart';
 import '../debts/debt_table.dart';
 import 'spec_action.dart';
 import 'spec_answers.dart';
+import '../critique/critique_service.dart';
 import 'spec_design.dart';
 import '../project/spec_auto_planner.dart';
 import 'new_spec_view.dart';
@@ -50,6 +51,7 @@ import 'workspace_watcher.dart';
 import 'widgets/spec_sync_bar.dart';
 import 'widgets/spec_warnings_bar.dart';
 import 'widgets/spec_actions.dart';
+import 'widgets/plan_critique_section.dart';
 import 'widgets/spec_action_banner.dart';
 import '../issues/issue_availability.dart';
 import '../issues/widgets/create_issue_dialog.dart';
@@ -631,6 +633,7 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
     // SPEC-027 R6: another spec makes the deletion final.
     if (_loadedSpecId != spec.id) _undo.discardLater();
     if (_planToCommit != spec.id) _planToCommit = null;
+    if (_planCritique?.specId != spec.id) _planCritique = null;
     _loadedSpecId = spec.id;
     final turn = ++_loadTurn;
     bool stale() => turn != _loadTurn || _loadedSpecId != spec.id;
@@ -723,6 +726,10 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
   /// The spec whose plan "Planejar" put in the editor: its next save also
   /// commits the file, so the root is clean for the merge (issue #313).
   int? _planToCommit;
+
+  /// SPEC-115 R15: the critique of the plan "Planejar" just wrote, shown
+  /// above the editor until the spec changes or it is closed.
+  ({int specId, CritiqueRequest request})? _planCritique;
 
   /// Commits only the spec file after a plan was saved; outside git, never
   /// committed or unchanged it is skipped. A failure is only a warning.
@@ -1211,6 +1218,18 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
       }
       _controller!.text = text;
       _planToCommit = spec.id;
+      // SPEC-115 R15: the critique of the new plan (Botão by default).
+      final critique = planCritiqueRequest(
+        workspace: (id: ws.id, path: ws.path),
+        specId: spec.id,
+        specCode: spec.code,
+        specText: text,
+      );
+      setState(() {
+        _planCritique = critique == null
+            ? null
+            : (specId: spec.id, request: critique);
+      });
       _snack('Plano pronto. Revise e salve.');
     });
   }
@@ -1810,6 +1829,19 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                         setState(() => _failure = null);
                         _retry(ws, spec, failure.kind);
                       },
+              ),
+            ),
+          if (_planCritique case final pc?
+              when spec != null && pc.specId == spec.id)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: PlanCritiqueSection(
+                  request: pc.request,
+                  onOpenKnowledgeBase: () => openCritiqueKnowledgeBase(context),
+                  onClose: () => setState(() => _planCritique = null),
+                ),
               ),
             ),
           Expanded(

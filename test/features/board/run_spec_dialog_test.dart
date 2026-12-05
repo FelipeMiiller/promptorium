@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/claude/claude_args.dart';
 import 'package:promptorium/core/claude/readonly_run.dart';
@@ -22,6 +24,8 @@ import 'package:promptorium/features/board/orchestrator/orchestrator_rules.dart'
 import 'package:promptorium/features/board/orchestrator/step_classifier.dart';
 import 'package:promptorium/features/board/orchestrator/step_plan.dart';
 import 'package:promptorium/features/board/widgets/run_spec_dialog.dart';
+import 'package:promptorium/features/critique/critique_contract.dart';
+import 'package:promptorium/features/critique/critique_service.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/sessions/agent_names.dart';
 import 'package:promptorium/features/settings/settings_sections.dart';
@@ -224,6 +228,8 @@ void main() {
       ProviderAvailability? codex,
       Session? previous,
       List<AgentRef> agents = const [],
+      Spec spec = _spec,
+      List<Override> overrides = const [],
     }) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1;
@@ -249,6 +255,7 @@ void main() {
           if (flows != null) providerFlowsProvider.overrideWithValue(flows),
           if (workspace != null)
             activeWorkspaceProvider.overrideWithValue(workspace),
+          ...overrides,
         ],
       );
       addTearDown(c.dispose);
@@ -269,7 +276,7 @@ void main() {
                     result = await showAppDialog<RunSpecOptions>(
                       context: context,
                       builder: (_) =>
-                          RunSpecDialog(spec: _spec, previous: previous),
+                          RunSpecDialog(spec: spec, previous: previous),
                     );
                     closed = true;
                   },
@@ -510,6 +517,132 @@ void main() {
       await tester.tap(key('run-spec-submit'));
       await pump(tester);
       expect(result!.provider, 'claude');
+    });
+
+    testWidgets('SPEC-115 R15: a spec with a Plano gets the critique of the '
+        'plan; a serious step gets the seal; Executar stays enabled', (
+      tester,
+    ) async {
+      final tmp = Directory.systemTemp.createTempSync('promptorium-run-');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      File('${tmp.path}/${_spec.path}')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '# SPEC-012 · Relatório\n\n## Requisitos\n\n'
+          '- R1 · Renomear as constantes de status\n'
+          '- R2 · Criar a tabela de relatórios\n'
+          '- R3 · Tela de filtros do relatório\n'
+          '- R4 · Exportar para CSV\n\n'
+          '## Plano\n\nA tela de filtros lê a tabela direto.\n',
+        );
+      final db = memoryDatabase();
+      await tester.runAsync(() async {
+        await db
+            .into(db.workspaces)
+            .insert(
+              WorkspacesCompanion.insert(
+                id: const Value(1),
+                path: tmp.path,
+                name: 'w',
+              ),
+            );
+        await db
+            .into(db.specs)
+            .insert(
+              SpecsCompanion.insert(
+                id: const Value(7),
+                workspaceId: 1,
+                code: 'SPEC-012',
+                title: 'Relatório',
+                path: _spec.path,
+              ),
+            );
+      });
+      final runs = <CritiqueRun>[];
+      await open(
+        tester,
+        settings: {
+          AppSettingKeys.orchestratorAutoByDefault: '1',
+          AppSettingKeys.critiqueGateMode(1, 'plan'): 'automatic',
+        },
+        spec: _spec.copyWith(hasPlan: true),
+        workspace: Workspace(
+          id: 1,
+          path: tmp.path,
+          name: 'w',
+          createdAt: DateTime(2026),
+        ),
+        overrides: [
+          databaseOverride(db),
+          critiqueKnowledgeProvider.overrideWith(
+            (ref, ws) async => KnowledgeContext.empty,
+          ),
+          critiqueRunnerProvider.overrideWithValue((run) async {
+            runs.add(run);
+            return (
+              data: {
+                'overall': 'A R3 pula o domínio.',
+                'filesRead': <String>[],
+                'options': [
+                  for (final o in run.request.options)
+                    {
+                      'key': o.key,
+                      'summary': 'Resumo ${o.key}',
+                      'pros': <String>[],
+                      'risks': <Object>[],
+                      'principles': <Object>[],
+                      'severity': o.key == 'R3' ? 'grave' : 'ok',
+                    },
+                ],
+              },
+              provider: 'claude',
+              model: 'sonnet',
+              tokens: 2800,
+            );
+          }),
+        ],
+      );
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await answer(tester, {
+        'R1': 'mecanica',
+        'R2': 'implementacao',
+        'R3': 'implementacao',
+        'R4': 'implementacao',
+      });
+      expect(runs, hasLength(1));
+      expect(runs.single.request.plan, contains('## Plano'));
+      expect(key('plan-critique'), findsOneWidget);
+      expect(key('plan-critique-step-R3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('step-plan-R3'),
+          matching: key('critique-badge-grave'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('A crítica só aconselha: Executar continua liberado.'),
+        findsOneWidget,
+      );
+      // R3: only advises.
+      await tester.ensureVisible(key('run-spec-submit'));
+      await tester.tap(key('run-spec-submit'));
+      await pump(tester);
+      expect(result!.auto, isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('SPEC-115 R15: no Plano, no critique (as today)', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(key('plan-critique'), findsNothing);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('R1: opens in Manual with the fields of today', (tester) async {

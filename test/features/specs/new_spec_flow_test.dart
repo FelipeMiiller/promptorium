@@ -345,15 +345,17 @@ void main() {
           ],
         },
       );
-      // Tab: option → option, across the questions, no stop in between.
+      // Tab: option → option, across the questions; the only other stop is
+      // "Criticar abordagem" of the next question (SPEC-115 R14, Botão).
       final order = [
         'new-spec-question-0-Sim',
         'new-spec-question-0-Não',
+        'new-spec-question-1-critique',
         'new-spec-question-1-**Sim**, com cartão',
         'new-spec-question-1-Não',
       ];
       Element textOf(String k) => tester.element(
-        find.descendant(of: key(k), matching: find.byType(Text)),
+        find.descendant(of: key(k), matching: find.byType(Text)).first,
       );
       await tester.ensureVisible(key(order.first));
       Focus.of(textOf(order.first)).requestFocus();
@@ -369,7 +371,7 @@ void main() {
       }
       expect(find.text('Sim, com cartão'), findsOneWidget);
 
-      final option = key(order[2]);
+      final option = key(order[3]);
       await tester.ensureVisible(option);
       await tester.tap(option);
       await settleIo(tester, until: () => cli.processes.length == 2);
