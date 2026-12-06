@@ -451,6 +451,43 @@ void main() {
       );
     });
 
+    test('two starts at once for the same spec, with a slow host, create '
+        'one issue (R17)', () async {
+      // The resolver answers late, so both calls are past their first
+      // await before either creates.
+      c.dispose();
+      c = ProviderContainer(
+        overrides: [
+          databaseOverride(db),
+          issueClientResolverProvider.overrideWithValue((ref, ws) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            return (
+              host as IssueHostClient?,
+              const IssueAvailability.ok(repo: 'ana-souza/calculadora'),
+            );
+          }),
+        ],
+      );
+      host.gate = Completer<void>();
+      final ctl = c.read(issueCreationProvider.notifier);
+      final a = ctl.start(ws, spec);
+      final b = ctl.start(ws, spec, retry: true);
+      final d = ctl.start(ws, spec);
+      while (host.createCalls == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      host.gate!.complete();
+      final results = await Future.wait([a, b, d]);
+      expect(results.whereType<int>().toList(), [474]);
+      expect(host.createCalls, 1);
+      expect(host.created.keys, [474]);
+      expect(issueInFile(), 474);
+      // After a failure to write issue: N, a retry still creates no second
+      // issue (covered above); a later start finds issue: N.
+      expect(await ctl.start(ws, spec, retry: true), 474);
+      expect(host.created.keys, [474]);
+    });
+
     test('a CLI that went missing: the warning says it is not installed '
         '(R3, T6)', () async {
       host.createError = null;

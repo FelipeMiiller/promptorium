@@ -331,7 +331,23 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
   /// shows why when the host is not there. Without [retry] (a new spec), no
   /// host means no issue and no warning: the footer already said so (R3).
   Future<int?> start(Workspace ws, Spec spec, {bool retry = false}) async {
-    if (state[spec.id]?.creating ?? false) return null;
+    // R17: taken before any await, so two calls at once (a double click on
+    // "Tentar de novo", the Nova spec and a retry) run one creation.
+    if (_starting.contains(spec.id) || (state[spec.id]?.creating ?? false)) {
+      return null;
+    }
+    _starting.add(spec.id);
+    try {
+      return await _start(ws, spec, retry: retry);
+    } finally {
+      _starting.remove(spec.id);
+    }
+  }
+
+  /// Specs whose [start] is running (set synchronously, R17).
+  final _starting = <int>{};
+
+  Future<int?> _start(Workspace ws, Spec spec, {required bool retry}) async {
     final (client, availability) = await issueClientOf(ref, ws);
     final host = client?.kind.label ?? availability.host?.label ?? 'GitHub';
     if (client == null) {
