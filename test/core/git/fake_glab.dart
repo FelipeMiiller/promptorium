@@ -22,6 +22,10 @@ class FakeGlab {
   String hostname;
   String defaultBranch;
   bool offline = false;
+
+  /// `glab auth status` of glab 1.36 with an OAuth token: "Invalid token
+  /// provided", exit 0, while the API answers.
+  bool staleAuthStatus = false;
   int nextNumber = 12;
   int _nextId = 5000;
 
@@ -93,6 +97,15 @@ class FakeGlab {
     if (!hasGlab) throw const ProcessException('glab', []);
     if (offline) return fail('dial tcp: lookup $hostname: no such host');
     if (args.take(2).join(' ') == 'auth status') {
+      if (staleAuthStatus) {
+        return ProcessResult(
+          1,
+          0,
+          '',
+          '$hostname\n  ✓ Logged in to $hostname as ana (config)\n'
+              '  ✓ Token: ****\n  ! Invalid token provided\n',
+        );
+      }
       return authed
           ? ProcessResult(
               1,
@@ -106,6 +119,7 @@ class FakeGlab {
             );
     }
     if (args.first != 'api') return ok('');
+    if (!authed) return fail('glab: 401 Unauthorized (HTTP 401)');
     final endpoint = args[1];
     final fields = <String, String>{};
     for (var i = 2; i < args.length - 1; i++) {

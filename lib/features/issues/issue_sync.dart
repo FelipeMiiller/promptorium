@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -9,8 +11,10 @@ import '../../core/git/git_service.dart';
 import '../../core/git/issue_host.dart';
 import '../../data/providers.dart';
 import '../project/project_config.dart';
+import '../specs/prototype/prototype_thumbnails.dart';
 import '../specs/spec_service.dart';
 import 'issue_availability.dart';
+import 'issue_screens.dart' show GitIssueScreensGit, issueScreensCommitMessage;
 import 'issue_state_watcher.dart' show issueStateWatcherProvider;
 import 'issue_sync_body.dart';
 
@@ -421,6 +425,41 @@ final issueRepoProbeFactoryProvider = Provider<IssueRepoProbeFactory>(
       ),
 );
 
+/// Renders the HTML screens [html] (repository paths) of [spec] to
+/// `telas/<name>.png`, commits the PNGs on the current branch and pushes it
+/// (R10). True when something was pushed; false without a browser or a
+/// branch (the HTMLs stay links).
+typedef IssueScreenRenderer = Future<bool> Function(
+  Workspace ws,
+  Spec spec,
+  List<String> html,
+);
+
+final issueScreenRendererProvider = Provider<IssueScreenRenderer>(
+  (ref) => (ws, spec, html) async {
+    final git = ref.read(gitServiceFactoryProvider)(ws.path);
+    final branch = await git.currentBranch();
+    if (branch == null) return false;
+    final thumbnails = ref.read(prototypeThumbnailsProvider);
+    final rendered = <String>[];
+    for (final h in html) {
+      final src = p.join(ws.path, h);
+      if (!File(src).existsSync()) continue;
+      final png = renderedScreenPath(h);
+      final ok = await thumbnails.renderTo(src, p.join(ws.path, png));
+      if (ok == null) break;
+      if (ok) rendered.add(png);
+    }
+    if (rendered.isEmpty) return false;
+    await GitIssueScreensGit(
+      git,
+      branch: branch,
+      trailer: 'Promptorium-Agente: app · ${spec.code} R10',
+    ).commitAndPush(rendered, issueScreensCommitMessage(spec.code));
+    return true;
+  },
+);
+
 /// The clock of the sync (a fake one in the tests).
 final issueSyncClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
@@ -588,10 +627,22 @@ class IssueSync {
 
   /// Gives the sync the requirements of the body just created, so the
   /// first update can say what changed (T2 calls it after the creation).
-  Future<void> seed(Spec spec, String text, {String? linkRef}) => _store(
-    spec.id,
-    _record(spec.id).copyWith(reqs: requirementBlocks(text), linkRef: linkRef),
-  );
+  ///
+  /// The issue was just made from [text]: the save that wrote `issue: N`
+  /// changes nothing on it, so "Atualizar a issue" goes away and no update
+  /// waits.
+  Future<void> seed(Spec spec, String text, {String? linkRef}) {
+    _timers.remove(spec.id)?.cancel();
+    _triggers.remove(spec.id);
+    return _store(
+      spec.id,
+      _record(spec.id).copyWith(
+        reqs: requirementBlocks(text),
+        linkRef: linkRef,
+        pending: false,
+      ),
+    );
+  }
 
   Future<IssueSyncResult> run(int specId, Set<IssueSyncTrigger> triggers) =>
       _running[specId] ??= _run(specId, triggers).whenComplete(() {
@@ -667,13 +718,46 @@ class IssueSync {
 
     final body = (await client.view(n)).body;
     final paths = await _paths(ws, spec);
-    final head = await probe.remoteHead(paths);
-    final files = head == null
+    final screenPaths = paths.where((x) => x != spec.path).toList();
+    var head = await probe.remoteHead(paths);
+    var files = head == null
         ? const <String, String>{}
-        : await probe.files(head, paths.where((x) => x != spec.path).toList());
-    final screens = config.screens
+        : await probe.files(head, screenPaths);
+    var screens = config.screens
         ? issueScreens(spec, text, files)
         : const <String>[];
+    // R10, R12: an HTML screen that reached the remote without its PNG (or
+    // changed since) is rendered, committed and pushed first, so the issue
+    // shows it as an image pinned to the new SHA.
+    var renderedNow = const <String>[];
+    if (config.screens && config.commitScreens && head != null) {
+      final toRender = [
+        for (final s in screens)
+          if (p.extension(s).toLowerCase() == '.html' &&
+              (!files.containsKey(renderedScreenPath(s)) ||
+                  (record.screens[s] != null && record.screens[s] != files[s])))
+            s,
+      ];
+      if (toRender.isNotEmpty) {
+        try {
+          final pushed = await _ref.read(issueScreenRendererProvider)(
+            ws,
+            spec,
+            toRender,
+          );
+          if (pushed) {
+            renderedNow = toRender;
+            head = await probe.remoteHead(paths);
+            files = head == null
+                ? const <String, String>{}
+                : await probe.files(head, screenPaths);
+            screens = issueScreens(spec, text, files);
+          }
+        } catch (e) {
+          debugPrint('Telas de ${spec.code} para a issue: $e');
+        }
+      }
+    }
     final defaultBranch = a.defaultBranch;
     final mergeSha = defaultBranch == null
         ? null
@@ -699,11 +783,13 @@ class IssueSync {
       for (final s in screens)
         if (!body.contains(s)) s,
     ];
+    // An HTML that only now got its PNG counts as changed: the link in the
+    // issue becomes an image.
     final changedScreens = [
       for (final s in screens)
         if (!newScreens.contains(s) &&
-            record.screens[s] != null &&
-            record.screens[s] != files[s])
+            ((record.screens[s] != null && record.screens[s] != files[s]) ||
+                renderedNow.contains(s)))
           s,
     ];
     final reqs = requirementBlocks(text);

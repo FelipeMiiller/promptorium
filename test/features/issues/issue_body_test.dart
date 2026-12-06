@@ -196,6 +196,20 @@ void main() {
       expect(body, isNot(contains('## Telas')));
     });
 
+    test('the blank template (`- R1 ·`, empty) has no ## Requisitos in the '
+        'issue', () {
+      final body = issueBodyFromSpec(
+        '---\nid: SPEC-001\nstatus: rascunho\n---\n\n# Divisão\n\n'
+        '## Objetivo\n\nDescreva o problema e o resultado esperado.\n\n'
+        '## Requisitos\n\n- R1 ·\n\n## Fora do escopo\n',
+        path: 'docs/specs/SPEC-001-divisao.md',
+        client: FakeIssueHost.github(),
+        ref: 'main',
+      );
+      expect(body, isNot(contains('## Requisitos')));
+      expect(body, isNot(contains('**R1')));
+    });
+
     test('marker: the hash is that of the body without it; a hand edit '
         'breaks it; CRLF does not', () {
       final body = issueBodyFromSpec(

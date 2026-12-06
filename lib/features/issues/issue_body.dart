@@ -251,8 +251,11 @@ List<RequirementGroup> requirementGroups(SpecDocument doc) {
     }
     final m = item.firstMatch(line);
     if (m == null) continue;
+    final summary = _itemSummary(m.group(2)!);
+    // The template's empty `- R1 ·` is not a requirement yet.
+    if (summary.isEmpty) continue;
     ids.add(m.group(1)!);
-    sums.add(_itemSummary(m.group(2)!));
+    sums.add(summary);
   }
   flush();
   return out;

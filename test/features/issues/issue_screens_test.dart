@@ -247,6 +247,43 @@ void main() {
       expect(r.warnings, isEmpty);
     });
 
+    test('the CSS and images the HTML loads are committed with it', () async {
+      touch(
+        'docs/mockups/spec-117/2-erro-no-visor.html',
+        '<link rel="stylesheet" href="estilo.css">'
+            '<img src="img/logo.svg"><a href="https://exemplo.com/x.css">x</a>'
+            '<div style="background:url(\'fundo.webp\')"></div>'
+            '<script src="falta.js"></script>',
+      );
+      touch('docs/mockups/spec-117/estilo.css', 'body{}');
+      touch('docs/mockups/spec-117/img/logo.svg', '<svg/>');
+      touch('docs/mockups/spec-117/fundo.webp');
+      expect(
+        htmlScreenAssets(repo, 'docs/mockups/spec-117/2-erro-no-visor.html'),
+        [
+          'docs/mockups/spec-117/estilo.css',
+          'docs/mockups/spec-117/img/logo.svg',
+          'docs/mockups/spec-117/fundo.webp',
+        ],
+      );
+      final git = FakeScreensGit();
+      await screens(FakeBrowser(), git).build(
+        repoRoot: repo,
+        specPath: 'docs/specs/SPEC-117-raiz.md',
+        specText: spec,
+        client: FakeIssueHost.github(),
+      );
+      expect(
+        git.commits.single.$1,
+        containsAll([
+          'docs/mockups/spec-117/2-erro-no-visor.html',
+          'docs/mockups/spec-117/estilo.css',
+          'docs/mockups/spec-117/img/logo.svg',
+        ]),
+      );
+      expect(git.commits.single.$1, isNot(contains(endsWith('falta.js'))));
+    });
+
     test('GitLab: the raw and blob URLs of GitLab', () async {
       final r = await screens(FakeBrowser(), FakeScreensGit()).build(
         repoRoot: repo,

@@ -188,6 +188,9 @@ void main() {
     late FakeProbe probe;
     late Spec spec;
     final now = DateTime(2026, 12, 8, 10);
+    // The HTML screens the sync asked to render (R10).
+    late List<List<String>> renderCalls;
+    late Future<bool> Function(List<String> html) render;
 
     Future<void> setUpWith({required bool updateBody}) async {
       root = Directory.systemTemp.createTempSync('issue-sync-');
@@ -200,6 +203,8 @@ void main() {
       final db = memoryDatabase();
       client = FakeIssueClient();
       probe = FakeProbe();
+      renderCalls = [];
+      render = (_) async => false;
       c = ProviderContainer(
         overrides: [
           databaseOverride(db),
@@ -215,6 +220,10 @@ void main() {
           ),
           issueRepoProbeFactoryProvider.overrideWithValue((_, _) => probe),
           issueSyncClockProvider.overrideWithValue(() => now),
+          issueScreenRendererProvider.overrideWithValue((ws, spec, html) {
+            renderCalls.add(html);
+            return render(html);
+          }),
         ],
       );
       final ws = await c
@@ -304,6 +313,26 @@ void main() {
       );
     });
 
+    test('the save that writes issue: N does not offer "Atualizar a issue" '
+        'nor wait for an update (R11)', () async {
+      await setUpWith(updateBody: false);
+      final sync = c.read(issueSyncProvider);
+      final ws = (await c
+          .read(workspacesRepoProvider)
+          .getById(spec.workspaceId))!;
+      await sync.specSaved(ws, spec);
+      expect(c.read(issueSyncRecordProvider(spec.id)).pending, isTrue);
+      await sync.seed(spec, specText());
+      expect(c.read(issueSyncRecordProvider(spec.id)).pending, isFalse);
+
+      File('${root.path}/.promptorium/config.yml')
+          .writeAsStringSync('issues:\n  atualizar-corpo: true\n');
+      await sync.specSaved(ws, spec);
+      expect(sync.scheduled(spec.id), isTrue);
+      await sync.seed(spec, specText());
+      expect(sync.scheduled(spec.id), isFalse);
+    });
+
     test('without the opt-in a save only offers "Atualizar a issue"; the '
         'button does the same on demand', () async {
       await setUpWith(updateBody: false);
@@ -381,6 +410,93 @@ void main() {
         startsWith('**Telas atualizadas: 1 trocada.**'),
       );
       expect(RegExp('## Telas').allMatches(client.bodies[474]!), hasLength(1));
+    });
+
+    test('an HTML screen committed later is rendered, pushed and shown as '
+        'an image with "ver o HTML" (R10, R12)', () async {
+      await setUpWith(updateBody: false);
+      client.bodies[474] = markIssueBody(
+        'Resumo\n\n## Tarefas\n\nT1',
+        'SPEC-117',
+      );
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      const png = 'docs/mockups/spec-117/telas/2-calculadora.png';
+      probe
+        ..head = 'aaa1111'
+        ..tree = {html: 'h1', 'docs/mockups/spec-117/estilo.css': 'c1'};
+      render = (paths) async {
+        probe
+          ..head = 'bbb2222'
+          ..tree = {...probe.tree, png: 'p1'};
+        return true;
+      };
+      final sync = c.read(issueSyncProvider);
+      await sync.run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, [
+        [html],
+      ]);
+      final body = client.bodies[474]!;
+      expect(
+        body,
+        contains(
+          '[ver o HTML](https://github.com/ana/calc/blob/bbb2222/$html)',
+        ),
+      );
+      expect(
+        body,
+        contains('https://github.com/ana/calc/blob/bbb2222/$png?raw=true'),
+      );
+      expect(body, startsWith('Resumo\n\n## Tarefas\n\nT1'));
+
+      // Already rendered: not again.
+      await sync.run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, hasLength(1));
+    });
+
+    test('an HTML already in the issue as a link becomes an image once '
+        'rendered (R10, R12)', () async {
+      await setUpWith(updateBody: false);
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      const png = 'docs/mockups/spec-117/telas/2-calculadora.png';
+      client.bodies[474] = markIssueBody(
+        'Resumo\n\n## Telas\n\n**2 · Calculadora** · '
+            '[ver o HTML](https://github.com/ana/calc/blob/aaa1111/$html)',
+        'SPEC-117',
+      );
+      probe
+        ..head = 'ccc3333'
+        ..tree = {html: 'h1', 'docs/mockups/spec-117/estilo.css': 'c2'};
+      render = (paths) async {
+        probe
+          ..head = 'ddd4444'
+          ..tree = {...probe.tree, png: 'p1'};
+        return true;
+      };
+      await c.read(issueSyncProvider).run(spec.id, {IssueSyncTrigger.remote});
+      final body = client.bodies[474]!;
+      expect(
+        body,
+        contains('https://github.com/ana/calc/blob/ddd4444/$png?raw=true'),
+      );
+      expect(RegExp('## Telas').allMatches(body), hasLength(1));
+      expect(
+        client.comments.single.$2,
+        startsWith('**Telas atualizadas: 1 trocada.**'),
+      );
+    });
+
+    test('without a browser the HTML stays a link (R10)', () async {
+      await setUpWith(updateBody: false);
+      client.bodies[474] = markIssueBody('Resumo', 'SPEC-117');
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      probe
+        ..head = 'aaa1111'
+        ..tree = {html: 'h1'};
+      await c.read(issueSyncProvider).run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, hasLength(1));
+      final body = client.bodies[474]!;
+      expect(body, contains('[ver o HTML]'));
+      expect(body, isNot(contains('/telas/')));
     });
 
     test('after the merge the links go to the default branch, without the '
