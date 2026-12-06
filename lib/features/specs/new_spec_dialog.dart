@@ -5,11 +5,12 @@ import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
 import '../issues/widgets/new_spec_issue_option.dart';
+import '../project/project_config.dart';
 import '../sessions/widgets/session_style.dart';
 import 'spec_service.dart';
 
 /// "Criar em branco" (SPEC-039 R2): asks the title and writes
-/// `specs/SPEC-NNN-<slug>.md` from the template.
+/// `<pasta das specs>/SPEC-NNN-<slug>.md` from the template.
 Future<Spec?> showNewSpecDialog(BuildContext context) => showAppDialog<Spec>(
   context: context,
   barrierColor: AppColors.scrim,
@@ -60,6 +61,11 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final ws = ref.watch(activeWorkspaceProvider);
+    final folder = ws == null
+        ? ProjectConfig.defaultSpecsDir
+        : ref.watch(projectConfigProvider(ws.path)).value?.specsDir ??
+              ProjectConfig.loadSync(ws.path).specsDir;
     return Align(
       alignment: const Alignment(0, -0.5),
       child: Material(
@@ -82,9 +88,12 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Cria specs/SPEC-NNN-<titulo>.md com status rascunho.',
-                  style: TextStyle(
+                Text(
+                  // The folder of the project's config (`specs:`), not a
+                  // fixed `specs/`.
+                  'Cria $folder/SPEC-NNN-<titulo>.md com status rascunho.',
+                  key: const ValueKey('new-spec-blank-path'),
+                  style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
