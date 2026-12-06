@@ -453,6 +453,38 @@ void main() {
       expect(renderCalls, hasLength(1));
     });
 
+    test('an HTML already in the issue as a link becomes an image once '
+        'rendered (R10, R12)', () async {
+      await setUpWith(updateBody: false);
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      const png = 'docs/mockups/spec-117/telas/2-calculadora.png';
+      client.bodies[474] = markIssueBody(
+        'Resumo\n\n## Telas\n\n**2 · Calculadora** · '
+            '[ver o HTML](https://github.com/ana/calc/blob/aaa1111/$html)',
+        'SPEC-117',
+      );
+      probe
+        ..head = 'ccc3333'
+        ..tree = {html: 'h1', 'docs/mockups/spec-117/estilo.css': 'c2'};
+      render = (paths) async {
+        probe
+          ..head = 'ddd4444'
+          ..tree = {...probe.tree, png: 'p1'};
+        return true;
+      };
+      await c.read(issueSyncProvider).run(spec.id, {IssueSyncTrigger.remote});
+      final body = client.bodies[474]!;
+      expect(
+        body,
+        contains('https://github.com/ana/calc/blob/ddd4444/$png?raw=true'),
+      );
+      expect(RegExp('## Telas').allMatches(body), hasLength(1));
+      expect(
+        client.comments.single.$2,
+        startsWith('**Telas atualizadas: 1 trocada.**'),
+      );
+    });
+
     test('without a browser the HTML stays a link (R10)', () async {
       await setUpWith(updateBody: false);
       client.bodies[474] = markIssueBody('Resumo', 'SPEC-117');

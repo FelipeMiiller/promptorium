@@ -729,6 +729,7 @@ class IssueSync {
     // R10, R12: an HTML screen that reached the remote without its PNG (or
     // changed since) is rendered, committed and pushed first, so the issue
     // shows it as an image pinned to the new SHA.
+    var renderedNow = const <String>[];
     if (config.screens && config.commitScreens && head != null) {
       final toRender = [
         for (final s in screens)
@@ -745,6 +746,7 @@ class IssueSync {
             toRender,
           );
           if (pushed) {
+            renderedNow = toRender;
             head = await probe.remoteHead(paths);
             files = head == null
                 ? const <String, String>{}
@@ -781,11 +783,13 @@ class IssueSync {
       for (final s in screens)
         if (!body.contains(s)) s,
     ];
+    // An HTML that only now got its PNG counts as changed: the link in the
+    // issue becomes an image.
     final changedScreens = [
       for (final s in screens)
         if (!newScreens.contains(s) &&
-            record.screens[s] != null &&
-            record.screens[s] != files[s])
+            ((record.screens[s] != null && record.screens[s] != files[s]) ||
+                renderedNow.contains(s)))
           s,
     ];
     final reqs = requirementBlocks(text);
