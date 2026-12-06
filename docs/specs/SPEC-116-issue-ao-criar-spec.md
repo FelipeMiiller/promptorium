@@ -120,7 +120,7 @@ Nenhuma.
 - **Editar o corpo:** no GitHub pelo `gh api -X PATCH repos/…/issues/N -F body=@arquivo`, porque o `gh issue edit` falha em repositórios com Projects classic; no GitLab pelo `glab issue update`.
 - **Sincronização:** `lib/features/issues/issue_sync.dart`, disparado pelo salvamento da spec e pelo watcher de arquivos, com debounce (R13).
 - **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas` e `atualizar-corpo`; a seção Issues da Configuração do projeto mostra os campos.
-- **Mock:** canvas no Claude Design (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, e os comentários "Spec atualizada" e "Telas atualizadas". Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
+- **Mock:** [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1) (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, e os comentários "Spec atualizada" e "Telas atualizadas". Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
 
 ## Tarefas
 
