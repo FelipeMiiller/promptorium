@@ -31,7 +31,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho 
 - R2 · **Paridade no GitLab.** Tudo o que a SPEC-074 faz no GitHub passa a funcionar no GitLab:
   - "Importar issues" na Bandeja;
   - "Criar issue" no cabeçalho e no menu do card;
-  - `Closes #N` no MR (o GitLab fecha a issue no merge para a branch padrão);
+  - `Closes #N` no MR (o GitLab fecha a issue no merge para a branch padrão). Hoje o app ainda não cria MR no GitLab (DT-55): a linha do `Closes #N` já serve às duas hospedagens e entra no MR quando o DT-55 sair; até lá, um MR feito à mão com `Closes #N` fecha a issue do mesmo jeito;
   - a conferência das issues fechadas;
   - o comentário de andamento opt-in.
 - R3 · **Sem hospedagem, nada quebra.** Sem remote, com o `glab` ou o `gh` ausente ou sem login, a criação automática não roda, e a spec é criada normalmente. Um aviso discreto diz o motivo e oferece "Como instalar" ou "Fazer login", com o mesmo texto do diagnóstico do Review. O `IssueProblem.gitlab` ("Issues do GitLab ainda não") deixa de existir.
@@ -189,7 +189,7 @@ Do [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1),
 
 - [ ] Em `perguntar`, a Nova spec mostra a caixa marcada; criar a spec cria a issue e grava `issue: N`.
 - [ ] Em `automatico`, a issue é criada sem pergunta; em `desligado`, nada muda.
-- [ ] Num repositório GitLab, criar, importar, `Closes #N` no MR e estado fechado funcionam como no GitHub.
+- [ ] Num repositório GitLab, criar, importar e o estado (inclusive fechada por MR) funcionam como no GitHub; o `Closes #N` no MR criado pelo app espera o DT-55.
 - [ ] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
 - [ ] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
 - [ ] Telas commitadas depois da issue criada, por qualquer agente, entram na seção `## Telas` sem tocar no resto do corpo.

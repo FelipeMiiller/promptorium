@@ -79,7 +79,7 @@ void main() {
       'marker, then writes issue: N (R6, R8, R9, R17)', () async {
     expect(await create(), 474);
     final issue = host.created[474]!;
-    expect(issue.title, 'Tecla de raiz quadrada');
+    expect(issue.title, 'SPEC-117 · Tecla de raiz quadrada');
     expect(issue.milestone, '0.4.0');
     expect(issue.labels, ['enhancement', 'spec']);
     expect(issue.body, contains('<!-- promptorium:spec SPEC-117 -->'));

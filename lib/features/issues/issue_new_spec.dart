@@ -1,16 +1,21 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
+import '../../core/git/git_service.dart';
 import '../../core/git/issue_host.dart';
 import '../../data/providers.dart';
 import '../../data/repos/specs_repo.dart';
 import '../project/project_config.dart';
 import '../specs/spec_service.dart';
 import 'issue_availability.dart';
+import '../specs/prototype/prototype_thumbnails.dart';
 import 'issue_create.dart';
+import 'issue_screens.dart';
 
 /// SPEC-116 T2 · the issue of a new spec (R5, R6, R16, R17).
 ///
@@ -101,6 +106,8 @@ Future<int> createIssueForNewSpec({
   required Spec spec,
   required IssuesConfig config,
   bool lookup = false,
+  String? ref,
+  Future<String?> Function(String specText)? screens,
 }) {
   final key = issueCreationKey(ws, spec.code);
   final running = _inFlight[key];
@@ -114,6 +121,8 @@ Future<int> createIssueForNewSpec({
     spec: spec,
     config: config,
     lookup: lookup,
+    ref: ref,
+    screens: screens,
   );
   _inFlight[key] = future;
   return future.whenComplete(() => _inFlight.remove(key));
@@ -128,6 +137,8 @@ Future<int> _create({
   required Spec spec,
   required IssuesConfig config,
   required bool lookup,
+  String? ref,
+  Future<String?> Function(String specText)? screens,
 }) async {
   Future<SpecDocument> read() async {
     final text = await service.read(ws, spec);
@@ -159,9 +170,29 @@ Future<int> _create({
     doc = await read();
     final now = doc.issue;
     if (now != null) return now;
+    // R7, R10: the body in the project's format, with the screens that
+    // already exist; a failure of the screens never blocks the issue.
+    String? telas;
+    if (screens != null && config.screens) {
+      try {
+        telas = await screens(doc.text);
+      } catch (e) {
+        debugPrint('Telas de ${spec.code}: $e');
+      }
+    }
+    final draft = buildIssueDraft(
+      specText: doc.text,
+      specPath: spec.path,
+      client: client,
+      ref: ref ?? 'HEAD',
+      screens: telas,
+      config: config,
+    );
     number = await client.create(
-      title: (doc.title ?? spec.title).trim(),
-      body: newSpecIssueBody(doc.text, path: spec.path, code: spec.code),
+      title: draft.title,
+      body: SpecIssueMarker.parse(draft.body) != null
+          ? draft.body
+          : newSpecIssueBody(doc.text, path: spec.path, code: spec.code),
       labels: plan.labels,
       milestone: plan.milestone,
     );
@@ -259,6 +290,13 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
     _set(spec.id, IssueCreationState.creating(host));
     try {
       final config = await ref.read(projectConfigProvider(ws.path).future);
+      final git = ref.read(gitServiceFactoryProvider)(ws.path);
+      String? branch;
+      try {
+        branch = await git.currentBranch();
+      } catch (_) {
+        branch = null;
+      }
       final n = await createIssueForNewSpec(
         client: client,
         service: ref.read(specServiceProvider),
@@ -267,6 +305,30 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
         spec: spec,
         config: config.issues,
         lookup: retry,
+        ref: branch,
+        screens: branch == null
+            ? null
+            : (text) async {
+                final dir = Directory(
+                  p.join(ws.path, 'docs', 'mockups', spec.code.toLowerCase()),
+                );
+                if (!dir.existsSync()) return null;
+                final result = await IssueScreens(
+                  thumbnails: ref.read(prototypeThumbnailsProvider),
+                  git: GitIssueScreensGit(
+                    git,
+                    branch: branch,
+                    trailer: 'Promptorium-Agente: app · ${spec.code} R10',
+                  ),
+                ).build(
+                  repoRoot: ws.path,
+                  specPath: spec.path,
+                  specText: text,
+                  client: client,
+                  config: config.issues,
+                );
+                return result.section;
+              },
       );
       _set(spec.id, null);
       return n;
