@@ -1,0 +1,349 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/git/issue_host.dart';
+import '../../data/providers.dart';
+import '../../data/repos/specs_repo.dart';
+import '../project/project_config.dart';
+import '../specs/spec_service.dart';
+import 'issue_availability.dart';
+import 'issue_create.dart';
+
+/// SPEC-116 T2 · the issue of a new spec (R5, R6, R16, R17).
+///
+/// The spec is always saved first. Only then, in the background, the issue
+/// is created on GitHub or GitLab and `issue: N` goes into the frontmatter.
+/// The creation never makes the spec wait nor fail.
+
+/// The `versao:` of the frontmatter, the milestone of the issue (R8).
+String? specVersionOf(SpecDocument doc) {
+  final v = doc.frontmatter['versao'];
+  final s = v == null ? '' : '$v'.trim();
+  return s.isEmpty ? null : s;
+}
+
+/// The `tipo:` of the frontmatter, which picks the labels (R9).
+String? specTypeOf(SpecDocument doc) {
+  final v = doc.frontmatter['tipo'];
+  final s = v == null ? '' : '$v'.trim();
+  return s.isEmpty ? null : s;
+}
+
+/// What the issue of a new spec will carry, for the summary of the Nova
+/// spec footer and for the creation itself.
+@immutable
+class NewSpecIssuePlan {
+  const NewSpecIssuePlan({this.milestone, this.labels = const []});
+
+  /// The issues config and the spec's `versao:` / `tipo:`.
+  factory NewSpecIssuePlan.of(
+    IssuesConfig config, {
+    String? version,
+    String? type,
+  }) => NewSpecIssuePlan(
+    milestone: config.milestoneFromVersion ? version : null,
+    labels: config.labelsFor(type),
+  );
+
+  final String? milestone;
+  final List<String> labels;
+}
+
+/// Key of the in-flight creations: one per spec file.
+String issueCreationKey(Workspace ws, String specCode) =>
+    '${ws.path}#$specCode';
+
+/// Creations running now (R17: never two issues for one spec).
+final _inFlight = <String, Future<int>>{};
+
+/// Issues created on the host whose `issue: N` could not be written: the
+/// next try links them instead of creating another one (R17).
+final _unlinked = <String, int>{};
+
+/// Forgets the issues created but not linked (tests).
+@visibleForTesting
+void resetIssueCreationMemory() {
+  _inFlight.clear();
+  _unlinked.clear();
+}
+
+/// The body of the issue of a new spec: the text of [issueBodyFromSpec]
+/// with the hidden marker (R17), so a retry finds the issue.
+String newSpecIssueBody(
+  String text, {
+  required String path,
+  required String code,
+}) {
+  final body = issueBodyFromSpec(text, path: path);
+  if (SpecIssueMarker.parse(body) != null) return body;
+  return '$body\n\n${SpecIssueMarker(code).render()}';
+}
+
+/// Creates the issue of [spec] and only then writes `issue: N` (R6).
+///
+/// - Right before creating, the file is read again: a spec that already has
+///   `issue:` is not touched, and its number is returned (R17).
+/// - Two calls for the same spec at the same time share one creation.
+/// - [lookup] (a retry): the issue carrying the marker of the spec is looked
+///   for first and linked when it exists, so a creation that worked on the
+///   host but could not write `issue: N` never opens a second issue.
+///
+/// Throws [SpecException] when the file is gone and the host exceptions
+/// when the host fails; the spec is then left without `issue:`.
+Future<int> createIssueForNewSpec({
+  required IssueHostClient client,
+  required SpecService service,
+  required SpecsRepo repo,
+  required Workspace ws,
+  required Spec spec,
+  required IssuesConfig config,
+  bool lookup = false,
+}) {
+  final key = issueCreationKey(ws, spec.code);
+  final running = _inFlight[key];
+  if (running != null) return running;
+  final future = _create(
+    key: key,
+    client: client,
+    service: service,
+    repo: repo,
+    ws: ws,
+    spec: spec,
+    config: config,
+    lookup: lookup,
+  );
+  _inFlight[key] = future;
+  return future.whenComplete(() => _inFlight.remove(key));
+}
+
+Future<int> _create({
+  required String key,
+  required IssueHostClient client,
+  required SpecService service,
+  required SpecsRepo repo,
+  required Workspace ws,
+  required Spec spec,
+  required IssuesConfig config,
+  required bool lookup,
+}) async {
+  Future<SpecDocument> read() async {
+    final text = await service.read(ws, spec);
+    if (text == null) {
+      throw SpecException(
+        'O arquivo de ${spec.code} sumiu; a issue não foi criada.',
+      );
+    }
+    return SpecDocument.parse(text);
+  }
+
+  var doc = await read();
+  final linked = doc.issue;
+  if (linked != null) return linked;
+
+  int? number = _unlinked[key];
+  if (number == null && lookup) {
+    number = await client.findByMarker(SpecIssueMarker(spec.code).searchKey);
+  }
+  if (number == null) {
+    final plan = NewSpecIssuePlan.of(
+      config,
+      version: specVersionOf(doc),
+      type: specTypeOf(doc),
+    );
+    if (plan.milestone != null) await client.ensureMilestone(plan.milestone!);
+    if (plan.labels.isNotEmpty) await client.ensureLabels(plan.labels);
+    // R17: the last look before creating.
+    doc = await read();
+    final now = doc.issue;
+    if (now != null) return now;
+    number = await client.create(
+      title: (doc.title ?? spec.title).trim(),
+      body: newSpecIssueBody(doc.text, path: spec.path, code: spec.code),
+      labels: plan.labels,
+      milestone: plan.milestone,
+    );
+  }
+  _unlinked[key] = number;
+  try {
+    final text = await service.read(ws, spec);
+    if (text == null) {
+      throw SpecException(
+        'A issue #$number foi criada, mas o arquivo de ${spec.code} sumiu: '
+        'escreva issue: $number no cabeçalho da spec.',
+      );
+    }
+    final current = SpecDocument.parse(text);
+    if (current.issue == null) {
+      final saved = await service.save(ws, spec, current.withIssue(number));
+      await repo.update(
+        saved.id,
+        const SpecsCompanion(issueState: Value(IssueState.open)),
+      );
+    }
+  } on SpecException {
+    rethrow;
+  } catch (e) {
+    throw SpecException(
+      'A issue #$number foi criada, mas não deu para gravar issue: $number '
+      'em ${spec.code}: $e',
+    );
+  }
+  _unlinked.remove(key);
+  return number;
+}
+
+// --- estado no app ------------------------------------------------------------
+
+enum IssueCreationPhase { creating, failed }
+
+/// The app-side state of the issue of one spec (R6, R18): creating or not
+/// created, with the error.
+@immutable
+class IssueCreationState {
+  const IssueCreationState.creating(this.host)
+    : phase = IssueCreationPhase.creating,
+      error = null;
+
+  const IssueCreationState.failed(this.host, String this.error)
+    : phase = IssueCreationPhase.failed;
+
+  final IssueCreationPhase phase;
+
+  /// "GitHub" or "GitLab".
+  final String host;
+  final String? error;
+
+  bool get creating => phase == IssueCreationPhase.creating;
+}
+
+/// The creations of this run of the app, by spec id. Nothing is persisted:
+/// a spec without `issue:` keeps "Criar issue" in its header.
+class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
+  @override
+  Map<int, IssueCreationState> build() => const {};
+
+  void _set(int id, IssueCreationState? s) {
+    final next = {...state};
+    if (s == null) {
+      next.remove(id);
+    } else {
+      next[id] = s;
+    }
+    state = next;
+  }
+
+  /// Creates the issue of [spec] in the background.
+  ///
+  /// [retry] ("Tentar de novo"): looks for the issue by the marker first and
+  /// shows why when the host is not there. Without [retry] (a new spec), no
+  /// host means no issue and no warning: the footer already said so (R3).
+  Future<int?> start(Workspace ws, Spec spec, {bool retry = false}) async {
+    if (state[spec.id]?.creating ?? false) return null;
+    final (client, availability) = await issueClientOf(ref, ws);
+    final host = client?.kind.label ?? availability.host?.label ?? 'GitHub';
+    if (client == null) {
+      _set(
+        spec.id,
+        retry
+            ? IssueCreationState.failed(
+                host,
+                availability.reason ?? 'Issues indisponíveis.',
+              )
+            : null,
+      );
+      return null;
+    }
+    _set(spec.id, IssueCreationState.creating(host));
+    try {
+      final config = await ref.read(projectConfigProvider(ws.path).future);
+      final n = await createIssueForNewSpec(
+        client: client,
+        service: ref.read(specServiceProvider),
+        repo: ref.read(specsRepoProvider),
+        ws: ws,
+        spec: spec,
+        config: config.issues,
+        lookup: retry,
+      );
+      _set(spec.id, null);
+      return n;
+    } catch (e) {
+      debugPrint('Issue de ${spec.code}: $e');
+      _set(spec.id, IssueCreationState.failed(host, _message(e)));
+      return null;
+    }
+  }
+
+  /// Forgets the failure of [specId] (the spec got its `issue:` by hand).
+  void dismiss(int specId) => _set(specId, null);
+
+  static String _message(Object e) =>
+      e is IssueHostException ? e.message : '$e';
+}
+
+final issueCreationProvider =
+    NotifierProvider<IssueCreationController, Map<int, IssueCreationState>>(
+      IssueCreationController.new,
+    );
+
+// --- escolha da Nova spec -----------------------------------------------------
+
+/// App setting with the last choice of the Nova spec box, per workspace
+/// (`1` / `0`; R5).
+String newSpecIssueChoiceKey(int workspaceId) =>
+    'issues.criarNaNovaSpec.$workspaceId';
+
+/// Whether the box of the Nova spec is checked for [workspaceId]: checked
+/// until the person unchecks it once (R5).
+bool newSpecIssueChoice(Map<String, String> settings, int workspaceId) =>
+    settings[newSpecIssueChoiceKey(workspaceId)] != '0';
+
+/// Whether a spec just created gets an issue: by the project's mode and, in
+/// `perguntar`, the box (R4, R5). A spec that already has `issue:` (an
+/// imported or refined one) and a VIBE never get one (R16).
+bool wantsIssueForNewSpec(
+  IssueCreateMode mode, {
+  required bool checked,
+  required Spec spec,
+}) {
+  if (spec.issueNumber != null || spec.kind != SpecKind.spec) return false;
+  return switch (mode) {
+    IssueCreateMode.automatic => true,
+    IssueCreateMode.ask => checked,
+    IssueCreateMode.off => false,
+  };
+}
+
+/// Called by every path that creates a spec, right after it is saved
+/// (Nova spec from an idea, from a print, or blank; R5): starts the issue
+/// in the background when the project asks for it. Never waits for it.
+void startIssueForNewSpec(WidgetRef ref, Workspace ws, Spec spec) {
+  final config = ProjectConfig.loadSync(ws.path).issues;
+  final checked = newSpecIssueChoice(ref.read(appSettingsProvider), ws.id);
+  if (!wantsIssueForNewSpec(
+    config.createOnNewSpec,
+    checked: checked,
+    spec: spec,
+  )) {
+    return;
+  }
+  unawaited(ref.read(issueCreationProvider.notifier).start(ws, spec));
+}
+
+// --- uma spec, uma issue ------------------------------------------------------
+
+/// The specs of [specs] that share an `issue: N` with another one (R17), by
+/// issue number. Sync (R11–R15) must not run for any of them.
+Map<int, List<Spec>> duplicateIssueSpecs(Iterable<Spec> specs) {
+  final by = <int, List<Spec>>{};
+  for (final s in specs) {
+    final n = s.issueNumber;
+    if (n == null || s.status == SpecStatus.archived) continue;
+    (by[n] ??= []).add(s);
+  }
+  by.removeWhere((_, l) => l.length < 2);
+  return by;
+}

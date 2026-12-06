@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/agent_trailer.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/features/critique/critique_usage.dart';
+import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/project/widgets/agent_trailer_dialog.dart';
 import 'package:promptorium/features/project/widgets/project_config_view.dart';
@@ -96,6 +97,11 @@ void main() {
     critiqueUsageProvider.overrideWith(
       (ref, ws) => Stream.value(CritiqueUsage.empty),
     ),
+    // SPEC-116: o chip da hospedagem, sem rodar git nem gh.
+    issueAvailabilityProvider.overrideWith(
+      (ref, path) async =>
+          const IssueAvailability.ok(repo: 'ana/calc', remote: 'origin'),
+    ),
   ];
 
   Future<ProviderContainer> pumpView(
@@ -174,6 +180,69 @@ void main() {
     expect(
       File('${tmp.path}/${ProjectConfig.filePath}').readAsStringSync(),
       contains('git:\n  marcar-commits-de-agente: true\n'),
+    );
+  });
+
+  testWidgets('SPEC-116 Configuração › Issues: the mode, the toggles, the '
+      'labels and the label per tipo go to config.yml', (tester) async {
+    File('${tmp.path}/${ProjectConfig.filePath}')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('specs: docs/specs\n');
+    await pumpView(tester);
+    await tester.pump();
+    Future<void> tap(String k) async {
+      await tester.ensureVisible(find.byKey(ValueKey(k)));
+      await tester.tap(find.byKey(ValueKey(k)));
+      await tester.pump();
+    }
+
+    expect(find.text('GitHub · gh com login'), findsOneWidget);
+    expect(
+      find.textContaining('Perguntar põe a caixa no rodapé da Nova spec'),
+      findsOneWidget,
+    );
+    await tap('config-issues-mode-automatico');
+    expect(
+      find.textContaining('Automático cria a issue sem perguntar'),
+      findsOneWidget,
+    );
+    await tap('config-issues-milestone');
+    await tap('config-issues-update-body');
+    await tap('config-issues-label-add');
+    await tester.enterText(
+      find.byKey(const ValueKey('config-issues-label-input')),
+      'spec',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('config-issues-label-spec')), findsOne);
+    await tap('config-issues-rule-add');
+    await tester.enterText(
+      find.byKey(const ValueKey('config-issues-rule-type')),
+      'correcao',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('config-issues-rule-labels')),
+      'bug',
+    );
+    await tap('config-issues-rule-ok');
+    expect(find.byKey(const ValueKey('config-issues-rule-correcao')), findsOne);
+
+    await tap('config-save');
+    await pumpUntil(
+      tester,
+      () =>
+          ProjectConfig.loadSync(tmp.path).issues.createOnNewSpec ==
+          IssueCreateMode.automatic,
+    );
+    final issues = ProjectConfig.loadSync(tmp.path).issues;
+    expect(issues.milestoneFromVersion, isFalse);
+    expect(issues.updateBody, isTrue);
+    expect(issues.labels, ['enhancement', 'spec']);
+    expect(issues.labelsFor('correcao'), ['bug']);
+    expect(
+      File('${tmp.path}/${ProjectConfig.filePath}').readAsStringSync(),
+      contains('  criar-ao-criar-spec: automatico\n'),
     );
   });
 

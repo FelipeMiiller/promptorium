@@ -493,6 +493,7 @@ class SpecHeader extends StatelessWidget {
     this.planned = false,
     this.agentCreated = false,
     this.issueBadge,
+    this.issueStatus,
   });
 
   final String title;
@@ -530,6 +531,10 @@ class SpecHeader extends StatelessWidget {
 
   /// The `#N` of the linked issue, on the path line (SPEC-074 R1).
   final Widget? issueBadge;
+
+  /// SPEC-116 R6, R17: the issue being created, the failure or the shared
+  /// `issue: N`, below the title line.
+  final Widget? issueStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -742,6 +747,7 @@ class SpecHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             top,
+            ?issueStatus,
             if (bottom != null) ...[const SizedBox(height: 10), bottom],
           ],
         ),

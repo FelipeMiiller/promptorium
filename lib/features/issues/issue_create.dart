@@ -40,6 +40,12 @@ Future<int> createIssueForSpec({
   String? milestone,
   String? assignee,
 }) async {
+  // SPEC-116 R17: look again right before creating.
+  final before = await service.read(ws, spec);
+  final linked = before == null ? null : SpecDocument.parse(before).issue;
+  if (linked != null) {
+    throw SpecException('${spec.code} já está ligada à issue #$linked.');
+  }
   final n = await client.create(
     title: title.trim(),
     body: body,

@@ -28,6 +28,8 @@ import '../critique/critique_service.dart';
 import '../critique/critique_state.dart';
 import '../critique/widgets/critique_badge.dart';
 import '../critique/widgets/critique_button.dart';
+import '../issues/issue_new_spec.dart' show startIssueForNewSpec;
+import '../issues/widgets/new_spec_issue_option.dart';
 import '../critique/widgets/critique_panel.dart';
 import '../debts/widgets/question_debt_actions.dart';
 import '../ideas/widgets/idea_field.dart';
@@ -379,7 +381,10 @@ class _IdeaState extends ConsumerState<_Idea> {
 
   Future<void> _blank() async {
     final spec = await showNewSpecDialog(context);
-    if (spec != null) widget.onCreated(spec, plan: false);
+    if (spec == null) return;
+    // SPEC-116 R5, R6: the spec first; the issue after, in the background.
+    startIssueForNewSpec(ref, _ws, spec);
+    widget.onCreated(spec, plan: false);
   }
 
   Future<void> _verify() async {
@@ -1728,6 +1733,8 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
       final spec = await ref
           .read(specPlannerProvider.notifier)
           .create(widget.workspace, title: _title.text);
+      // SPEC-116 R5, R6: the spec first; the issue after, in the background.
+      startIssueForNewSpec(ref, widget.workspace, spec);
       widget.onCreated(spec, plan: _planNext);
     } catch (e) {
       debugPrint('Criar spec do rascunho: $e');
@@ -1973,6 +1980,13 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                // SPEC-116 R5: the issue of the spec, by the project's mode.
+                NewSpecIssueOption(
+                  key: const ValueKey('new-spec-issue'),
+                  workspace: widget.workspace,
+                  type: d.isBug ? 'bug' : null,
+                ),
+                const SizedBox(height: 10),
                 _PlanNextOption(
                   value: planNext,
                   onChanged: (v) => ref
