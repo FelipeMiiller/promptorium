@@ -410,25 +410,16 @@ class _BoardTrayState extends ConsumerState<BoardTray> {
                         children: [
                           Row(
                             children: [
-                              // The code and the badge take the free space:
-                              // the badge does not share it with a Spacer.
                               Expanded(
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      s.code,
-                                      style: const TextStyle(
-                                        fontFamily: AppFonts.mono,
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                    // SPEC-074 R1.
-                                    if (s.issueNumber != null) ...[
-                                      const SizedBox(width: 6),
-                                      Flexible(child: IssueBadge(spec: s)),
-                                    ],
-                                  ],
+                                child: Text(
+                                  s.code,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontFamily: AppFonts.mono,
+                                    fontSize: 11,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ),
                               // R6, R7: refine, update and unlink; R11:
@@ -451,6 +442,12 @@ class _BoardTrayState extends ConsumerState<BoardTray> {
                               ],
                             ],
                           ),
+                          // SPEC-074 R1, SPEC-116 R20: the badge on its
+                          // own line, so the state is read whole.
+                          if (s.issueNumber != null)
+                            Row(
+                              children: [Flexible(child: IssueBadge(spec: s))],
+                            ),
                           const SizedBox(height: 2),
                           Text(
                             s.title,

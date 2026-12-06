@@ -276,6 +276,13 @@ void main() {
         findsNWidgets(3),
       );
 
+      // SPEC-116 R20: in the Bandeja the badge has its own line under the
+      // code (it no longer shares it and gets cut).
+      expect(
+        tester.getTopLeft(find.text('#226').first).dy,
+        greaterThan(tester.getBottomLeft(find.text('SPEC-023').first).dy),
+      );
+
       await pump(tester, BoardTray(workspaceId: 1, specs: [spec(issue: null)]));
       expect(find.byKey(const ValueKey('issue-badge-SPEC-023')), findsNothing);
       await tester.pumpWidget(const SizedBox());
