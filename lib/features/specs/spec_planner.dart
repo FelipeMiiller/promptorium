@@ -22,6 +22,7 @@ import 'prototype/prototype_files.dart' show mockupDir;
 import 'spec_draft.dart';
 import 'spec_prints.dart';
 import 'spec_service.dart';
+import 'spec_version.dart';
 
 /// The planner of "Nova spec" (SPEC-039): the conversation of the Visão step
 /// applied to one spec. Short, read-only `claude -p` runs with
@@ -499,7 +500,13 @@ class SpecPlanner extends Notifier<Set<int>> {
 
   /// "Criar spec" (R6): writes the spec with the code free now and only then
   /// removes the draft. A failure throws and keeps everything.
-  Future<Spec> create(Workspace ws, {required String title}) async {
+  /// [version] is the "Versão" of the panel: the `versao:` of the spec and
+  /// the milestone of its issue (SPEC-116 R8); empty, no `versao:`.
+  Future<Spec> create(
+    Workspace ws, {
+    required String title,
+    String? version,
+  }) async {
     final repo = ref.read(specDraftsRepoProvider);
     final row = await repo.get(ws.id);
     final data = SpecDraftData.decode(row?.data ?? '{}');
@@ -514,11 +521,14 @@ class SpecPlanner extends Notifier<Set<int>> {
       // SPEC-083 R10: the prints first; a failed copy keeps everything.
       await copyPrintsToMockups(ws.path, linked.code, data.prints);
       final text = SpecDocument.parse(
-        specTextFromDraft(
-          data,
-          code: linked.code,
-          title: title.trim(),
-          specsDir: specsDir,
+        withSpecVersion(
+          specTextFromDraft(
+            data,
+            code: linked.code,
+            title: title.trim(),
+            specsDir: specsDir,
+          ),
+          version,
         ),
       ).withIssue(target.issue);
       final spec = await ref.read(specServiceProvider).save(ws, linked, text);
@@ -533,11 +543,14 @@ class SpecPlanner extends Notifier<Set<int>> {
         .create(
           ws,
           title: title,
-          render: (code) => specTextFromDraft(
-            data,
-            code: code,
-            title: title.trim(),
-            specsDir: specsDir,
+          render: (code) => withSpecVersion(
+            specTextFromDraft(
+              data,
+              code: code,
+              title: title.trim(),
+              specsDir: specsDir,
+            ),
+            version,
           ),
           // SPEC-083 R10: with the spec file; a failure creates nothing.
           attach: data.prints.isEmpty

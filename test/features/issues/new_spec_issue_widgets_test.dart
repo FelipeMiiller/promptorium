@@ -11,6 +11,8 @@ import 'package:promptorium/features/issues/widgets/issue_creation_status.dart';
 import 'package:promptorium/features/issues/widgets/new_spec_issue_option.dart';
 import 'package:promptorium/features/issues/widgets/issues_config_section.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import 'package:promptorium/features/specs/new_spec_dialog.dart';
+import 'package:promptorium/features/specs/spec_version.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../helpers/test_db.dart';
@@ -96,7 +98,7 @@ void main() {
       expect(key('new-spec-issue-ask'), findsOneWidget);
       expect(find.text('Criar issue no GitHub'), findsOneWidget);
       expect(tester.widget<Checkbox>(key('new-spec-issue-check')).value, true);
-      expect(find.text('0.4.0'), findsOneWidget);
+      expect(find.textContaining('0.4.0', findRichText: true), findsOneWidget);
       expect(find.text('enhancement'), findsOneWidget);
       expect(find.text('spec'), findsOneWidget);
 
@@ -220,6 +222,63 @@ void main() {
       );
     });
 
+    testWidgets('Criar em branco: the configured folder and the Versão, '
+        'which goes to the summary of the issue', (tester) async {
+      final db = memoryDatabase();
+      final c = ProviderContainer(
+        overrides: [
+          databaseOverride(db),
+          activeWorkspaceProvider.overrideWithValue(ws),
+          projectConfigProvider.overrideWith(
+            (ref, path) async => const ProjectConfig(
+              specsDir: 'docs/specs',
+              issues: IssuesConfig(labels: ['enhancement']),
+            ),
+          ),
+          issueAvailabilityProvider.overrideWith((ref, path) async => okGithub),
+          suggestedSpecVersionProvider.overrideWith(
+            (ref, path) async => '0.31.0',
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const Scaffold(body: NewSpecDialog()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<Text>(key('new-spec-blank-path')).data,
+        'Cria docs/specs/SPEC-NNN-<titulo>.md com status rascunho.',
+      );
+      expect(
+        tester.widget<TextField>(key('new-spec-version')).controller!.text,
+        '0.31.0',
+      );
+      expect(
+        find.descendant(
+          of: key('new-spec-issue-summary'),
+          matching: find.textContaining('0.31.0', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      // Empty: no milestone.
+      await tester.enterText(key('new-spec-version'), '');
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: key('new-spec-issue-summary'),
+          matching: find.textContaining('milestone', findRichText: true),
+        ),
+        findsNothing,
+      );
+    });
   });
 
   group('spec header (R6, R17)', () {

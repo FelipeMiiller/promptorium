@@ -85,6 +85,9 @@ void main() {
         findsOneWidget,
       );
 
+      // The Versão field (SPEC-116 T6) pushes the warning down the draft.
+      await tester.ensureVisible(key('brand-rewrite'));
+      await tester.pump();
       await tester.tap(key('brand-rewrite'));
       await settleIo(tester, until: () => cli.processes.isNotEmpty);
       cli.last.emit(

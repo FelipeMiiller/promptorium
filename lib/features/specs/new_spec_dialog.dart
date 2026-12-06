@@ -8,6 +8,7 @@ import '../issues/widgets/new_spec_issue_option.dart';
 import '../project/project_config.dart';
 import '../sessions/widgets/session_style.dart';
 import 'spec_service.dart';
+import 'spec_version.dart';
 
 /// "Criar em branco" (SPEC-039 R2): asks the title and writes
 /// `<pasta das specs>/SPEC-NNN-<slug>.md` from the template.
@@ -26,12 +27,38 @@ class NewSpecDialog extends ConsumerStatefulWidget {
 
 class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
   final _title = TextEditingController();
+
+  /// SPEC-116 (T6): the `versao:` of the spec and the milestone of its
+  /// issue, starting at the next minor version of the project.
+  final _version = TextEditingController();
+  bool _versionTouched = false;
   bool _busy = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    final ws = ref.read(activeWorkspaceProvider);
+    if (ws != null) {
+      ref.listenManual(
+        suggestedSpecVersionProvider(ws.path),
+        (_, next) => _suggest(next.value),
+        fireImmediately: true,
+      );
+    }
+  }
+
+  /// The next minor version, until the person types (T6).
+  void _suggest(String? v) {
+    if (v == null || _versionTouched || _version.text.isNotEmpty) return;
+    _version.text = v;
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
     _title.dispose();
+    _version.dispose();
     super.dispose();
   }
 
@@ -46,9 +73,19 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
       _error = null;
     });
     try {
+      final version = _version.text.trim();
       final spec = await ref
           .read(specServiceProvider)
-          .create(ws, title: _title.text);
+          .create(
+            ws,
+            title: _title.text,
+            render: version.isEmpty
+                ? null
+                : (code) => withSpecVersion(
+                    newSpecMarkdown(code: code, title: _title.text.trim()),
+                    version,
+                  ),
+          );
       if (mounted) Navigator.of(context).pop(spec);
     } on SpecException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -116,6 +153,57 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text(
+                      'Versão',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 140,
+                      child: TextField(
+                        key: const ValueKey('new-spec-version'),
+                        controller: _version,
+                        onChanged: (_) =>
+                            setState(() => _versionTouched = true),
+                        onSubmitted: (_) => _submit(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontFamily: AppFonts.mono,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'ex.: 0.31.0',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(6),
+                            borderSide: const BorderSide(
+                              color: AppColors.border,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Vira o versao: da spec e o milestone da issue. '
+                        'Vazia, sem milestone.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -129,6 +217,9 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
                   NewSpecIssueOption(
                     key: const ValueKey('new-spec-blank-issue'),
                     workspace: ws,
+                    version: _version.text.trim().isEmpty
+                        ? null
+                        : _version.text.trim(),
                   ),
                 ],
                 const SizedBox(height: 16),
