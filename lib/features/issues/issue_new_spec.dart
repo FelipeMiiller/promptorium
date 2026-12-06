@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/git/git_service.dart';
+import '../../core/git/glab_cli.dart' show GlabException;
 import '../../core/git/issue_host.dart';
 import '../../data/providers.dart';
 import '../../data/repos/specs_repo.dart';
@@ -348,24 +349,36 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
       return n;
     } catch (e) {
       debugPrint('Issue de ${spec.code}: $e');
-      _set(spec.id, IssueCreationState.failed(host, _message(e)));
+      // The CLI went away since the last check: the diagnosis says so too.
+      if (e is IssueHostException && e.cliMissing) {
+        ref.invalidate(issueAvailabilityProvider(ws.path));
+      }
+      _set(spec.id, IssueCreationState.failed(host, issueErrorMessage(e)));
       return null;
     }
   }
 
   /// Forgets the failure of [specId] (the spec got its `issue:` by hand).
   void dismiss(int specId) => _set(specId, null);
+}
 
-  /// The message and, below it, what the CLI said (`gh`/`glab` stderr):
-  /// the header shows the first line, "Ver o erro" all of it (R6).
-  static String _message(Object e) {
-    if (e is! IssueHostException) return '$e';
-    final full = '$e';
-    final detail = full.startsWith(e.message)
-        ? full.substring(e.message.length).replaceFirst(RegExp(r'^:\s*'), '')
-        : full;
-    return detail.trim().isEmpty ? e.message : '${e.message}\n${detail.trim()}';
+/// The message of a failed creation and, below it, what the CLI said
+/// (`gh`/`glab` stderr): the header shows the first line, "Ver o erro" all
+/// of it (R6). A CLI that is not installed says so (R3, T6), with the same
+/// words as the diagnosis.
+String issueErrorMessage(Object e) {
+  if (e is! IssueHostException) return '$e';
+  if (e.cliMissing) {
+    final cli = e is GlabException ? 'glab' : 'gh';
+    final host = e is GlabException ? 'GitLab' : 'GitHub';
+    return 'O $host CLI ($cli) não está instalado. Instale o $cli e tente de '
+        'novo.';
   }
+  final full = '$e';
+  final detail = full.startsWith(e.message)
+      ? full.substring(e.message.length).replaceFirst(RegExp(r'^:\s*'), '')
+      : full;
+  return detail.trim().isEmpty ? e.message : '${e.message}\n${detail.trim()}';
 }
 
 final issueCreationProvider =

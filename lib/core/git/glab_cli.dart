@@ -8,12 +8,20 @@ import 'issue_host.dart' show IssueHostException;
 
 /// A `glab` command that failed (non-zero exit, `glab` missing, bad JSON).
 class GlabException implements IssueHostException {
-  const GlabException(this.message, {this.arguments = const [], this.stderr});
+  const GlabException(
+    this.message, {
+    this.arguments = const [],
+    this.stderr,
+    this.cliMissing = false,
+  });
 
   @override
   final String message;
   final List<String> arguments;
   final String? stderr;
+
+  @override
+  final bool cliMissing;
 
   @override
   String toString() {
@@ -56,6 +64,7 @@ class GlabCli {
         'glab não encontrado',
         arguments: args,
         stderr: e.message,
+        cliMissing: true,
       );
     }
   }
@@ -65,6 +74,16 @@ class GlabCli {
     final r = await _raw(args);
     if (r.exitCode != 0) {
       final err = '${r.stderr}'.trim();
+      // 127: the shell did not find the command (a wrapper of `glab` that
+      // lost it, SPEC-116 R3).
+      if (r.exitCode == 127) {
+        throw GlabException(
+          'glab não encontrado',
+          arguments: args,
+          stderr: err,
+          cliMissing: true,
+        );
+      }
       throw GlabException(
         'glab ${args.take(2).join(' ')} falhou',
         arguments: args,

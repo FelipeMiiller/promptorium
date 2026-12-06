@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart' show GhException;
+import 'package:promptorium/core/git/glab_cli.dart' show GlabException;
 import 'package:promptorium/core/git/issue_host.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
@@ -156,6 +157,31 @@ void main() {
     expect(issueInFile(), 470);
   });
 
+  test('a missing CLI says "não está instalado" (R3, T6)', () {
+    expect(
+      issueErrorMessage(
+        const GhException(
+          'gh não encontrado',
+          stderr: 'No such file or directory',
+          cliMissing: true,
+        ),
+      ),
+      'O GitHub CLI (gh) não está instalado. Instale o gh e tente de novo.',
+    );
+    expect(
+      issueErrorMessage(
+        const GlabException('glab não encontrado', cliMissing: true),
+      ),
+      startsWith('O GitLab CLI (glab) não está instalado.'),
+    );
+    expect(
+      issueErrorMessage(
+        const GhException('gh issue create falhou', stderr: 'HTTP 502'),
+      ),
+      'gh issue create falhou\nHTTP 502',
+    );
+  });
+
   group('IssueCreationController', () {
     late ProviderContainer c;
     late IssueHostClient? client;
@@ -216,6 +242,18 @@ void main() {
       expect(
         c.read(issueCreationProvider)[spec.id]!.error,
         'gh issue create falhou\nerror connecting to api.github.com',
+      );
+    });
+
+    test('a CLI that went missing: the warning says it is not installed '
+        '(R3, T6)', () async {
+      host.createError = null;
+      client = _MissingHost();
+      final ctl = c.read(issueCreationProvider.notifier);
+      await ctl.start(ws, spec);
+      expect(
+        c.read(issueCreationProvider)[spec.id]!.error,
+        startsWith('O GitHub CLI (gh) não está instalado.'),
       );
     });
 
@@ -284,6 +322,22 @@ void main() {
     expect(duplicateIssueSpecs([a, b, other]).keys, [474]);
     expect(duplicateIssueSpecs([a, other]), isEmpty);
   });
+}
+
+/// A host whose `gh` is gone (exit 127 / not found).
+class _MissingHost extends FakeIssueHost {
+  @override
+  Future<int> create({
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    String? milestone,
+    String? assignee,
+  }) async => throw const GhException(
+    'gh não encontrado',
+    stderr: 'gh: command not found',
+    cliMissing: true,
+  );
 }
 
 /// A host whose creation fails like `gh`: message plus stderr.

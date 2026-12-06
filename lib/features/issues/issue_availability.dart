@@ -315,6 +315,9 @@ Future<IssueAvailability> _availability({
       hostname: hostname,
     );
   } on GhException catch (e) {
+    if (e.cliMissing) {
+      return _cliMissing(IssueHostKind.github, repo, remote, hostname);
+    }
     return IssueAvailability.unavailable(
       IssueProblem.network,
       'Não deu para ler o repositório $repo no GitHub: $e',
@@ -406,6 +409,9 @@ Future<IssueAvailability> _gitlabAvailability({
       hostname: hostname,
     );
   } on GlabException catch (e) {
+    if (e.cliMissing) {
+      return _cliMissing(IssueHostKind.gitlab, repo, remote, hostname);
+    }
     return IssueAvailability.unavailable(
       IssueProblem.network,
       'Não deu para ler o projeto $repo no GitLab: $e',
@@ -416,6 +422,29 @@ Future<IssueAvailability> _gitlabAvailability({
     );
   }
 }
+
+/// The CLI of [host] went missing after the first check (R3): "não está
+/// instalado", never "não deu para falar com o GitHub".
+IssueAvailability _cliMissing(
+  IssueHostKind host,
+  String? repo,
+  String remote,
+  String hostname,
+) => IssueAvailability.unavailable(
+  IssueProblem.ghMissing,
+  host == IssueHostKind.gitlab
+      ? 'O GitLab CLI (glab) não está instalado. O app usa o glab para ler '
+            'e criar issues no GitLab.'
+      : 'O GitHub CLI (gh) não está instalado. O app usa o gh para ler e '
+            'criar issues, como já faz com os PRs.',
+  repo: repo,
+  remote: remote,
+  installUrl: host == IssueHostKind.gitlab
+      ? 'https://gitlab.com/gitlab-org/cli#installation'
+      : 'https://github.com/cli/cli#installation',
+  host: host,
+  hostname: hostname,
+);
 
 /// Whether `glab api user` answers on [hostname] (the login works).
 Future<bool> _glabApiAnswers(

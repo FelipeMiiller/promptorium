@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:promptorium/core/git/issue_host.dart';
 
 class FakeHostException implements IssueHostException {
-  FakeHostException(this.message);
+  FakeHostException(this.message, {this.cliMissing = false});
 
   @override
   final String message;
+
+  @override
+  final bool cliMissing;
 
   @override
   String toString() => message;
