@@ -356,8 +356,16 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
   /// Forgets the failure of [specId] (the spec got its `issue:` by hand).
   void dismiss(int specId) => _set(specId, null);
 
-  static String _message(Object e) =>
-      e is IssueHostException ? e.message : '$e';
+  /// The message and, below it, what the CLI said (`gh`/`glab` stderr):
+  /// the header shows the first line, "Ver o erro" all of it (R6).
+  static String _message(Object e) {
+    if (e is! IssueHostException) return '$e';
+    final full = '$e';
+    final detail = full.startsWith(e.message)
+        ? full.substring(e.message.length).replaceFirst(RegExp(r'^:\s*'), '')
+        : full;
+    return detail.trim().isEmpty ? e.message : '${e.message}\n${detail.trim()}';
+  }
 }
 
 final issueCreationProvider =

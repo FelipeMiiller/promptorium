@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:promptorium/core/git/gh_cli.dart' show GhException;
 import 'package:promptorium/core/git/issue_host.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
@@ -208,6 +209,16 @@ void main() {
       expect(issueInFile(), 480);
     });
 
+    test('the error keeps what the CLI said, below the message (R6)', () async {
+      client = _StderrHost();
+      final ctl = c.read(issueCreationProvider.notifier);
+      await ctl.start(ws, spec);
+      expect(
+        c.read(issueCreationProvider)[spec.id]!.error,
+        'gh issue create falhou\nerror connecting to api.github.com',
+      );
+    });
+
     test('without host: nothing for a new spec, the reason on a retry '
         '(R3)', () async {
       client = null;
@@ -273,4 +284,19 @@ void main() {
     expect(duplicateIssueSpecs([a, b, other]).keys, [474]);
     expect(duplicateIssueSpecs([a, other]), isEmpty);
   });
+}
+
+/// A host whose creation fails like `gh`: message plus stderr.
+class _StderrHost extends FakeIssueHost {
+  @override
+  Future<int> create({
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    String? milestone,
+    String? assignee,
+  }) async => throw const GhException(
+    'gh issue create falhou',
+    stderr: 'error connecting to api.github.com\n',
+  );
 }
