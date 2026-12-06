@@ -9,6 +9,7 @@ import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/issues/issue_new_spec.dart';
 import 'package:promptorium/features/issues/widgets/issue_creation_status.dart';
 import 'package:promptorium/features/issues/widgets/new_spec_issue_option.dart';
+import 'package:promptorium/features/issues/widgets/issues_config_section.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
@@ -165,6 +166,60 @@ void main() {
       expect(key('new-spec-issue-login'), findsOneWidget);
       expect(key('new-spec-issue-install'), findsNothing);
     });
+  });
+
+  group('T6 · texts that follow the project', () {
+    Widget section(IssuesConfig value, void Function(IssuesConfig) on) =>
+        SizedBox(
+          width: 760,
+          child: SingleChildScrollView(
+            child: IssuesConfigSection(
+              workspace: ws,
+              value: value,
+              onChanged: on,
+            ),
+          ),
+        );
+
+    testWidgets('GitLab: "Closes #N no MR" and the cancelled labels can be '
+        'edited (R2, R19)', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      IssuesConfig? saved;
+      await pump(
+        tester,
+        section(const IssuesConfig(), (v) => saved = v),
+        availability: okGitlab,
+      );
+      expect(find.text('Closes #N no MR da spec'), findsOneWidget);
+      expect(find.textContaining('no PR'), findsNothing);
+      expect(key('config-issues-cancelled-wontfix'), findsOneWidget);
+      await tester.tap(key('config-issues-cancelled-add'));
+      await tester.pump();
+      await tester.enterText(key('config-issues-cancelled-input'), 'adiada');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(saved!.cancelledLabels, [
+        ...IssuesConfig.defaultCancelledLabels,
+        'adiada',
+      ]);
+    });
+
+    testWidgets('GitHub: "Closes #N no PR"; the cancelled labels only as a '
+        'hint (R19)', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, section(const IssuesConfig(), (_) {}));
+      expect(find.text('Closes #N no PR da spec'), findsOneWidget);
+      expect(key('config-issues-cancelled-add'), findsNothing);
+      expect(
+        find.textContaining('Só vale no GitLab', findRichText: true),
+        findsOneWidget,
+      );
+    });
+
   });
 
   group('spec header (R6, R17)', () {

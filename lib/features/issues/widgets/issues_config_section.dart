@@ -46,9 +46,11 @@ String issueModeHint(IssueCreateMode mode) => switch (mode) {
 
 class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
   final _label = TextEditingController();
+  final _cancelled = TextEditingController();
   final _ruleType = TextEditingController();
   final _ruleLabels = TextEditingController();
   bool _addingLabel = false;
+  bool _addingCancelled = false;
   bool _addingRule = false;
 
   IssuesConfig get _v => widget.value;
@@ -56,6 +58,7 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
   @override
   void dispose() {
     _label.dispose();
+    _cancelled.dispose();
     _ruleType.dispose();
     _ruleLabels.dispose();
     super.dispose();
@@ -82,6 +85,26 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
     setState(() {
       _label.clear();
       _addingLabel = false;
+    });
+  }
+
+  /// R19 · `labels-cancelada`.
+  void _addCancelled() {
+    final names = _split(_cancelled.text);
+    if (names.isNotEmpty) {
+      widget.onChanged(
+        _v.copyWith(
+          cancelledLabels: [
+            ..._v.cancelledLabels,
+            for (final n in names)
+              if (!_v.cancelledLabels.contains(n)) n,
+          ],
+        ),
+      );
+    }
+    setState(() {
+      _cancelled.clear();
+      _addingCancelled = false;
     });
   }
 
@@ -234,6 +257,7 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
     final a = ref.watch(issueAvailabilityProvider(widget.workspace.path)).value;
     final mode = _v.createOnNewSpec;
     final request = (a?.host ?? IssueHostKind.github).changeRequest;
+    final gitlab = a?.host == IssueHostKind.gitlab;
     return Container(
       key: const ValueKey('config-issues-group'),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -506,6 +530,75 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
                 onTap: () => setState(() => _addingRule = true),
               ),
             ),
+          _heading('Labels de cancelada'),
+          if (gitlab)
+            Wrap(
+              key: const ValueKey('config-issues-cancelled'),
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final l in _v.cancelledLabels)
+                  IssueLabelChip(
+                    l,
+                    key: ValueKey('config-issues-cancelled-$l'),
+                    onRemove: () => widget.onChanged(
+                      _v.copyWith(
+                        cancelledLabels: [..._v.cancelledLabels]..remove(l),
+                      ),
+                    ),
+                  ),
+                if (_addingCancelled)
+                  _input(
+                    const ValueKey('config-issues-cancelled-input'),
+                    _cancelled,
+                    'wontfix, outra',
+                    160,
+                    _addCancelled,
+                  )
+                else
+                  SmallButton(
+                    key: const ValueKey('config-issues-cancelled-add'),
+                    label: '+ Label',
+                    height: 26,
+                    onTap: () => setState(() => _addingCancelled = true),
+                  ),
+              ],
+            ),
+          Padding(
+            padding: EdgeInsets.only(top: gitlab ? 6 : 0),
+            child: Text.rich(
+              key: const ValueKey('config-issues-cancelled-hint'),
+              TextSpan(
+                children: gitlab
+                    ? const [
+                        TextSpan(
+                          text:
+                              'O GitLab não guarda o motivo do fechamento: '
+                              'uma issue fechada sem MR com uma destas labels '
+                              'conta como cancelada.',
+                        ),
+                      ]
+                    : [
+                        const TextSpan(
+                          text:
+                              'Só vale no GitLab. No GitHub, cancelada vem '
+                              'do "não planejada" da própria issue. No '
+                              'config: ',
+                        ),
+                        TextSpan(
+                          text: _v.cancelledLabels.join(', '),
+                          style: _mono,
+                        ),
+                        const TextSpan(text: '.'),
+                      ],
+              ),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
           const Divider(height: 24),
           _switch(
             'closes',
