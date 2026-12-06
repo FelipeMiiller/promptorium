@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/issue_host.dart';
@@ -245,6 +246,47 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await db.close();
     });
+  });
+
+  testWidgets('in the narrow list of the Specs screen the badge text is '
+      'read whole, not cut (R20)', (tester) async {
+    final db = memoryDatabase();
+    final c = ProviderContainer(overrides: [databaseOverride(db)]);
+    addTearDown(c.dispose);
+    final specs = [
+      testSpec(id: 1, code: 'SPEC-006', issue: 12),
+      testSpec(id: 2, code: 'SPEC-004', issue: 10),
+    ];
+    await storeIssueStatusIn(c, 1, st(IssueLifecycle.merged, n: 12, cr: 14));
+    await storeIssueStatusIn(c, 2, st(IssueLifecycle.duplicate, n: 10, dup: 9));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            // The test font is wider than the app's: 340 here is the
+            // ~250 px of the list in the app.
+            body: SizedBox(
+              width: 340,
+              child: SpecList(
+                specs: specs,
+                selectedId: null,
+                stepRows: const [],
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (final t in ['#12 · #14 mergeado', '#10 · duplicada de #9']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(t));
+      expect(p.didExceedMaxLines, isFalse, reason: t);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
   });
 
   group('divergence warnings (R21)', () {

@@ -200,33 +200,18 @@ class _SpecListState extends ConsumerState<SpecList> {
                                 children: [
                                   Row(
                                     children: [
-                                      // The code and the badge take the
-                                      // free space (no Spacer splitting it
-                                      // with them: "SPEC-0…", "#2…").
+                                      // The code takes the free space (no
+                                      // Spacer splitting it: "SPEC-0…").
                                       Expanded(
-                                        child: Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                s.code,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontFamily: AppFonts.mono,
-                                                  fontSize: 11,
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                ),
-                                              ),
-                                            ),
-                                            // SPEC-074 R1.
-                                            if (s.issueNumber != null) ...[
-                                              const SizedBox(width: 6),
-                                              Flexible(
-                                                child: IssueBadge(spec: s),
-                                              ),
-                                            ],
-                                          ],
+                                        child: Text(
+                                          s.code,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: AppFonts.mono,
+                                            fontSize: 11,
+                                            color: AppColors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -240,6 +225,17 @@ class _SpecListState extends ConsumerState<SpecList> {
                                       ),
                                     ],
                                   ),
+                                  // SPEC-074 R1, SPEC-116 R20: the badge
+                                  // gets its own line, so the state text
+                                  // ("#12 · #14 mergeado") is read whole.
+                                  if (s.issueNumber != null) ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Flexible(child: IssueBadge(spec: s)),
+                                      ],
+                                    ),
+                                  ],
                                   const SizedBox(height: 4),
                                   Text(
                                     s.title,
