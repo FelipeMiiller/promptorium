@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import '../../core/git/issue_host.dart';
 import '../../data/db/app_database.dart';
 import 'issue_create.dart';
-import 'issue_screens.dart' show replaceTelasSection;
+import 'issue_screens.dart' show issueScreenTitle, replaceTelasSection;
 
 /// SPEC-116 · the seam between the sync (T4) and the body of the issue
 /// (T3). The sync only calls [IssueBodyComposer]; [issueBodyComposerProvider]
@@ -80,6 +80,13 @@ String markIssueBody(String body, String specId) =>
 /// with a hash, or a hash that does not match (R11, P8).
 bool issueBodyEditedByHand(String body) => !issueBodyIsAppOwned(body);
 
+/// Where the PNG of the HTML screen [html] goes (R10): `telas/<name>.png`
+/// in the folder of the HTML.
+String renderedScreenPath(String html) => p.posix.join(
+  p.posix.dirname(html),
+  'telas',
+  '${p.basenameWithoutExtension(html)}.png',
+);
 
 /// The default until T3 merges: today's body plus a simple `## Telas`.
 class DefaultIssueBodyComposer extends IssueBodyComposer {
@@ -107,15 +114,15 @@ class DefaultIssueBodyComposer extends IssueBodyComposer {
     final items = <String>[
       for (final path in c.screens)
         if (_images.contains(p.extension(path).toLowerCase()))
-          '**${p.basenameWithoutExtension(path)}**\n\n'
-              '![${p.basename(path)}](${c.client.rawUrl(sha, path)})'
+          '**${issueScreenTitle(path)}**\n\n'
+              '![${issueScreenTitle(path)}](${c.client.rawUrl(sha, path)})'
         else if (_renderedOf(c, path) case final png?)
           // R10: the PNG T3 rendered from the HTML, with the source.
-          '**${p.basenameWithoutExtension(path)}** · '
+          '**${issueScreenTitle(path)}** · '
               '[ver o HTML](${c.client.blobUrl(sha, path)})\n\n'
-              '![${p.basename(png)}](${c.client.rawUrl(sha, png)})'
+              '![${issueScreenTitle(path)}](${c.client.rawUrl(sha, png)})'
         else
-          '**${p.basenameWithoutExtension(path)}** · '
+          '**${issueScreenTitle(path)}** · '
               '[ver o HTML](${c.client.blobUrl(sha, path)})',
     ];
     return ['## Telas', ...items].join('\n\n');
@@ -124,11 +131,7 @@ class DefaultIssueBodyComposer extends IssueBodyComposer {
   /// `telas/<name>.png` next to an HTML screen, when it is among the
   /// screens of [c] (rendered and pushed by T3).
   static String? _renderedOf(IssueBodyContext c, String html) {
-    final png = p.posix.join(
-      p.posix.dirname(html),
-      'telas',
-      '${p.basenameWithoutExtension(html)}.png',
-    );
+    final png = renderedScreenPath(html);
     return c.renderedScreens.contains(png) ? png : null;
   }
 

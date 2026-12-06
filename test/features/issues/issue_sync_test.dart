@@ -188,6 +188,9 @@ void main() {
     late FakeProbe probe;
     late Spec spec;
     final now = DateTime(2026, 12, 8, 10);
+    // The HTML screens the sync asked to render (R10).
+    late List<List<String>> renderCalls;
+    late Future<bool> Function(List<String> html) render;
 
     Future<void> setUpWith({required bool updateBody}) async {
       root = Directory.systemTemp.createTempSync('issue-sync-');
@@ -200,6 +203,8 @@ void main() {
       final db = memoryDatabase();
       client = FakeIssueClient();
       probe = FakeProbe();
+      renderCalls = [];
+      render = (_) async => false;
       c = ProviderContainer(
         overrides: [
           databaseOverride(db),
@@ -215,6 +220,10 @@ void main() {
           ),
           issueRepoProbeFactoryProvider.overrideWithValue((_, _) => probe),
           issueSyncClockProvider.overrideWithValue(() => now),
+          issueScreenRendererProvider.overrideWithValue((ws, spec, html) {
+            renderCalls.add(html);
+            return render(html);
+          }),
         ],
       );
       final ws = await c
@@ -381,6 +390,61 @@ void main() {
         startsWith('**Telas atualizadas: 1 trocada.**'),
       );
       expect(RegExp('## Telas').allMatches(client.bodies[474]!), hasLength(1));
+    });
+
+    test('an HTML screen committed later is rendered, pushed and shown as '
+        'an image with "ver o HTML" (R10, R12)', () async {
+      await setUpWith(updateBody: false);
+      client.bodies[474] = markIssueBody(
+        'Resumo\n\n## Tarefas\n\nT1',
+        'SPEC-117',
+      );
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      const png = 'docs/mockups/spec-117/telas/2-calculadora.png';
+      probe
+        ..head = 'aaa1111'
+        ..tree = {html: 'h1', 'docs/mockups/spec-117/estilo.css': 'c1'};
+      render = (paths) async {
+        probe
+          ..head = 'bbb2222'
+          ..tree = {...probe.tree, png: 'p1'};
+        return true;
+      };
+      final sync = c.read(issueSyncProvider);
+      await sync.run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, [
+        [html],
+      ]);
+      final body = client.bodies[474]!;
+      expect(
+        body,
+        contains(
+          '[ver o HTML](https://github.com/ana/calc/blob/bbb2222/$html)',
+        ),
+      );
+      expect(
+        body,
+        contains('https://github.com/ana/calc/blob/bbb2222/$png?raw=true'),
+      );
+      expect(body, startsWith('Resumo\n\n## Tarefas\n\nT1'));
+
+      // Already rendered: not again.
+      await sync.run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, hasLength(1));
+    });
+
+    test('without a browser the HTML stays a link (R10)', () async {
+      await setUpWith(updateBody: false);
+      client.bodies[474] = markIssueBody('Resumo', 'SPEC-117');
+      const html = 'docs/mockups/spec-117/2-calculadora.html';
+      probe
+        ..head = 'aaa1111'
+        ..tree = {html: 'h1'};
+      await c.read(issueSyncProvider).run(spec.id, {IssueSyncTrigger.remote});
+      expect(renderCalls, hasLength(1));
+      final body = client.bodies[474]!;
+      expect(body, contains('[ver o HTML]'));
+      expect(body, isNot(contains('/telas/')));
     });
 
     test('after the merge the links go to the default branch, without the '

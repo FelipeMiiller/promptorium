@@ -154,7 +154,7 @@ IssueScreenSelection _fromSection(
       if (seen.add(rel)) {
         screens.add(
           IssueScreen(
-            title: pending ?? (label.isEmpty ? _fileTitle(rel) : label),
+            title: pending ?? (label.isEmpty ? issueScreenTitle(rel) : label),
             path: rel,
           ),
         );
@@ -191,13 +191,15 @@ List<IssueScreen> _folderScreens(String repoRoot, String rel) {
         p.basename(e.path),
   ]..sort();
   return [
-    for (final f in files) IssueScreen(title: _fileTitle(f), path: '$rel/$f'),
+    for (final f in files)
+      IssueScreen(title: issueScreenTitle(f), path: '$rel/$f'),
   ];
 }
 
 /// `R1 · Lista de prompts · B` for a Protótipo screen; `1 · Nova spec` for
-/// `1-nova-spec.png`; `Erro no visor` for `erro-no-visor.html`.
-String _fileTitle(String path) {
+/// `1-nova-spec.png`; `Erro no visor` for `erro-no-visor.html` (also the
+/// titles of the screens the sync adds later, R12).
+String issueScreenTitle(String path) {
   final name = p.basename(path);
   final proto = parseMockupName(name);
   if (proto != null) return proto.label;
