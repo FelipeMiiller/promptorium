@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:yaml/yaml.dart';
@@ -12,6 +13,7 @@ import '../../data/repos/sessions_repo.dart';
 import '../../data/repos/specs_repo.dart';
 import '../project/project_service.dart' show TrashFolder, trashFolderProvider;
 import '../project/project_config.dart';
+import '../issues/issue_sync.dart' show issueSyncProvider;
 import '../project/spec_auto_planner.dart';
 import '../sessions/session_manager.dart' show slugify;
 import 'spec_file.dart';
@@ -60,6 +62,7 @@ class SpecService {
     this.onIssues,
     this.onDone,
     this.onDeleted,
+    this.onSaved,
   })
     // ignore: prefer_initializing_formals
     : _sessions = sessions,
@@ -74,6 +77,10 @@ class SpecService {
 
   /// A spec was deleted ("Excluir"): SPEC-112 R15 frees what it was paying.
   final Future<void> Function(Spec spec)? onDeleted;
+
+  /// The app wrote the file of a spec ([save]): SPEC-116 R11 follows it
+  /// with the issue.
+  final void Function(Workspace ws, Spec spec)? onSaved;
   Future<void> _syncTail = Future<void>.value();
   final Map<int, List<String>> issues = {};
   List<String>? _collecting;
@@ -419,7 +426,9 @@ class SpecService {
     await tmp.writeAsString(text, flush: true);
     await tmp.rename(f.path);
     final doc = SpecDocument.parse(text);
-    return _upsert(ws, code: spec.code, rel: spec.path, doc: doc);
+    final saved = await _upsert(ws, code: spec.code, rel: spec.path, doc: doc);
+    onSaved?.call(ws, saved);
+    return saved;
   }
 
   /// "Nova spec": `specs/SPEC-NNN-<slug>.md` with [body], or the text
@@ -709,6 +718,12 @@ final specServiceProvider = Provider(
     },
     // SPEC-112 R15, P7: the debts go back to open.
     onDeleted: (spec) => ref.read(debtLinksRepoProvider).releaseSpec(spec.id),
+    // SPEC-116 R11: a linked spec saved by the app updates its issue.
+    onSaved: (ws, spec) {
+      if (ref.mounted && spec.issueNumber != null) {
+        unawaited(ref.read(issueSyncProvider).specSaved(ws, spec));
+      }
+    },
   ),
 );
 

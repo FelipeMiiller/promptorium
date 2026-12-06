@@ -265,3 +265,12 @@ class SpecIssueMarker {
   static String strip(String body) =>
       body.replaceAll(RegExp('${_re.pattern}\\n?'), '').trimRight();
 }
+
+/// SPEC-116 R21 (T4) · closing an issue as completed ("O PR não fechou a
+/// issue. Fechar #N?"). Apart from [IssueHostClient] so the clients of T1
+/// stay as they are until they implement it (`gh issue close N --reason
+/// completed`, `glab issue close N`); a client without it makes the app
+/// open the issue in the browser instead.
+abstract interface class IssueCloser {
+  Future<void> close(int number);
+}

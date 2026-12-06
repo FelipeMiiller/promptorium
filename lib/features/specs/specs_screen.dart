@@ -56,7 +56,7 @@ import 'widgets/spec_action_banner.dart';
 import '../issues/issue_availability.dart';
 import '../issues/widgets/create_issue_dialog.dart';
 import '../issues/issue_actions.dart' show specIssueActions;
-import '../issues/widgets/issue_badge.dart';
+import '../issues/widgets/spec_issue_strip.dart';
 import 'widgets/spec_decisions_view.dart';
 import 'widgets/spec_header.dart';
 import 'widgets/spec_questions_panel.dart';
@@ -2163,9 +2163,13 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                   lockLabel: held ? action!.kind.lockLabel : planLock?.reason,
                   statusLabel: planLock?.chip,
                   agentCreated: spec?.agentSession != null,
+                  // SPEC-116 R11, R20, R21.
                   issueBadge: spec?.issueNumber == null
                       ? null
-                      : IssueBadge(spec: spec!),
+                      : SpecIssueStrip(spec: spec!),
+                  issueNotice: spec?.issueNumber == null
+                      ? null
+                      : SpecIssueNotice(spec: spec!),
                   planned:
                       spec != null &&
                       specIsPlanned(
