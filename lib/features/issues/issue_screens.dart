@@ -215,6 +215,42 @@ String issueScreenTitle(String path) {
   return m == null ? human(base) : '${m.group(1)} · ${human(m.group(2)!)}';
 }
 
+final _assetRef = RegExp(
+  r'''(?:\bhref|\bsrc)\s*=\s*["']([^"'#?]+)|url\(\s*["']?([^"')#?]+)''',
+  caseSensitive: false,
+);
+
+/// The local files the HTML screen at [htmlPath] (relative to [repoRoot])
+/// loads by a relative `href`, `src` or `url(...)`: its CSS, scripts and
+/// images, as repository paths. Links out of the repository, absolute URLs
+/// and missing files are left out.
+List<String> htmlScreenAssets(String repoRoot, String htmlPath) {
+  final file = File(p.join(repoRoot, htmlPath));
+  if (!file.existsSync()) return const [];
+  final String html;
+  try {
+    html = file.readAsStringSync();
+  } on FileSystemException {
+    return const [];
+  }
+  final out = <String>[];
+  for (final m in _assetRef.allMatches(html)) {
+    final ref = (m.group(1) ?? m.group(2))!.trim();
+    if (ref.isEmpty ||
+        ref.startsWith('/') ||
+        RegExp(r'^[a-z][a-z0-9+.-]*:', caseSensitive: false).hasMatch(ref)) {
+      continue;
+    }
+    final rel = p.posix.normalize(
+      p.posix.join(p.posix.dirname(htmlPath), Uri.decodeFull(ref)),
+    );
+    if (rel.startsWith('..') || rel == htmlPath) continue;
+    if (!File(p.join(repoRoot, rel)).existsSync()) continue;
+    if (!out.contains(rel)) out.add(rel);
+  }
+  return out;
+}
+
 /// The git side of the screens: commit and push on the spec branch, or read
 /// what the remote already has (R10 · Commit).
 abstract class IssueScreensGit {
@@ -387,6 +423,10 @@ class IssueScreens {
       final paths = {
         for (final s in sel.screens)
           if (!s.isExternal) s.path,
+        // The CSS and images an HTML loads go with it: "ver o HTML" on the
+        // host shows the same screen the PNG does.
+        for (final s in sel.screens)
+          if (s.isHtml) ...htmlScreenAssets(repoRoot, s.path),
         ...rendered,
       }.toList();
       try {
