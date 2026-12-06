@@ -87,12 +87,17 @@ class IssueStateWatcher {
       final ws = await _ref.read(workspacesRepoProvider).getById(workspaceId);
       if (ws == null) return 0;
       if (!ProjectConfig.loadSync(ws.path).issues.checkClosed) return 0;
-      final (client, _) = await githubIssuesOf(_ref, ws);
-      // Without GitHub the badge stays, without the state (R2).
+      final (client, _) = await issueClientOf(_ref, ws);
+      // Without a host the badge stays, without the state (R2).
       if (client == null) return 0;
       final states = {
-        for (final s in await client.states(linked.map((s) => s.issueNumber!)))
-          s.number: s,
+        for (final s in await client.statuses(
+          linked.map((s) => s.issueNumber!),
+        ))
+          s.number: GhIssueState.fromStatus(
+            s,
+            changeRequest: client.kind.changeRequest,
+          ),
       };
       var changed = 0;
       for (final spec in linked) {

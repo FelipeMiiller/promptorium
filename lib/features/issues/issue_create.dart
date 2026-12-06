@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 
-import '../../core/git/gh_issues.dart';
+import '../../core/git/issue_host.dart' show IssueHostClient;
 import '../../data/db/app_database.dart';
 import '../../data/repos/specs_repo.dart';
 import '../specs/spec_service.dart';
@@ -25,11 +25,11 @@ String issueBodyFromSpec(String text, {required String path}) {
   ].join('\n\n');
 }
 
-/// Creates the issue with `gh issue create` and only then writes `issue: N`
-/// in the file of [spec] (R11). A failure of `gh` leaves the spec as it
-/// was. Returns the number of the issue.
+/// Creates the issue on the host (`gh` / `glab`) and only then writes
+/// `issue: N` in the file of [spec] (R11). A failure of the CLI leaves the
+/// spec as it was. Returns the number of the issue.
 Future<int> createIssueForSpec({
-  required GhIssues client,
+  required IssueHostClient client,
   required SpecService service,
   required SpecsRepo repo,
   required Workspace ws,
