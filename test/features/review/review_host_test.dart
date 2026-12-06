@@ -135,6 +135,26 @@ void main() {
     expect(gitlab.reason, contains('DT-55'));
   });
 
+  test('a CLI on the PATH that the shell cannot run (127) is missing, not a '
+      'network problem (SPEC-116 R3)', () async {
+    for (final host in [
+      GithubHost(
+        (exe, args, {workingDirectory}) async => exe == 'which'
+            ? ProcessResult(1, 0, '/fake/bin/gh', '')
+            : ProcessResult(1, 127, '', 'gh: command not found'),
+      ),
+      GitlabHost(
+        (exe, args, {workingDirectory}) async => exe == 'which'
+            ? ProcessResult(1, 0, '/fake/bin/glab', '')
+            : ProcessResult(1, 127, '', 'glab: command not found'),
+      ),
+    ]) {
+      final a = await host.availability('/repo', '${host.id}.com');
+      expect(a.problem, HostProblem.missing, reason: host.id);
+      expect(a.installUrl, isNotNull);
+    }
+  });
+
   test('remote kinds: hosted, local path and invalid URL are told apart', () {
     for (final url in [
       'https://github.com/o/r.git',

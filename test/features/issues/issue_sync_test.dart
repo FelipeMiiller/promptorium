@@ -523,6 +523,64 @@ void main() {
       expect(c.read(issueSyncRecordProvider(spec.id)).linkRef, 'main');
     });
 
+    group('the spec file reaches the remote later (R7, T6)', () {
+      const path = 'docs/specs/SPEC-117-raiz.md';
+      const link =
+          'Arquivo: [`$path`](https://github.com/ana/calc/blob/spec/117-raiz/$path)';
+
+      test('the plain path becomes the link, without the opt-in', () async {
+        await setUpWith(updateBody: false);
+        client.bodies[474] = markIssueBody(
+          'Resumo.\n\nArquivo: `$path`  \nCanvas: x\n\n## Requisitos',
+          'SPEC-117',
+        );
+        probe.heads[path] = 'abc1234';
+        final r = await c.read(issueSyncProvider).run(spec.id, {
+          IssueSyncTrigger.remote,
+        });
+        expect(r.bodyEdited, isTrue);
+        expect(r.comments, isEmpty);
+        final body = client.bodies[474]!;
+        expect(body, contains('$link  \nCanvas: x'));
+        expect(issueBodyEditedByHand(body), isFalse);
+      });
+
+      test('not on the remote yet: the path stays plain', () async {
+        await setUpWith(updateBody: false);
+        final before = markIssueBody('Arquivo: `$path`', 'SPEC-117');
+        client.bodies[474] = before;
+        probe.heads[path] = null;
+        final r = await c.read(issueSyncProvider).run(spec.id, {
+          IssueSyncTrigger.remote,
+        });
+        expect(r.bodyEdited, isFalse);
+        expect(client.bodies[474], before);
+      });
+
+      test('a body edited by hand is not touched', () async {
+        await setUpWith(updateBody: false);
+        final edited =
+            '${markIssueBody('Arquivo: `$path`', 'SPEC-117')}\nNota à mão.';
+        client.bodies[474] = edited;
+        probe.heads[path] = 'abc1234';
+        final r = await c.read(issueSyncProvider).run(spec.id, {
+          IssueSyncTrigger.remote,
+        });
+        expect(r.bodyEdited, isFalse);
+        expect(client.bodies[474], edited);
+      });
+
+      test('a rebuilt body keeps the path plain until the file is on the '
+          'remote', () async {
+        await setUpWith(updateBody: true);
+        client.bodies[474] = markIssueBody('Arquivo: `$path`', 'SPEC-117');
+        probe.heads[path] = null;
+        await c.read(issueSyncProvider).run(spec.id, {IssueSyncTrigger.manual});
+        expect(client.bodies[474], contains('Arquivo: `$path`'));
+        expect(client.bodies[474], isNot(contains('/blob/')));
+      });
+    });
+
     test('two specs with the same issue do not sync (R17)', () async {
       await setUpWith(updateBody: true);
       await c

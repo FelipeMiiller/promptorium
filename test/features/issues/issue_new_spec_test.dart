@@ -5,11 +5,15 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart' show GhException;
+import 'package:promptorium/core/git/glab_cli.dart' show GlabException;
 import 'package:promptorium/core/git/issue_host.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
 import 'package:promptorium/features/issues/issue_availability.dart';
+import 'package:promptorium/features/issues/issue_body.dart';
 import 'package:promptorium/features/issues/issue_new_spec.dart';
+import 'package:promptorium/features/issues/issue_screens.dart'
+    show IssueScreensGit;
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/spec_service.dart';
 
@@ -156,6 +160,234 @@ void main() {
     expect(issueInFile(), 470);
   });
 
+  group('the spec file and Arquivo: (R7, T6)', () {
+    test('not on the remote: Arquivo: is the plain path', () async {
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        ref: 'spec/117-raiz',
+        fileLinked: false,
+      );
+      final body = host.created[474]!.body;
+      expect(body, contains('Arquivo: `specs/SPEC-117-raiz.md`'));
+      expect(body, isNot(contains('/blob/')));
+    });
+
+    test('on the remote: Arquivo: links the file on the branch', () async {
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        ref: 'spec/117-raiz',
+      );
+      expect(
+        host.created[474]!.body,
+        contains(
+          'Arquivo: [`specs/SPEC-117-raiz.md`]'
+          '(https://github.com/ana-souza/calculadora/blob/spec/117-raiz/'
+          'specs/SPEC-117-raiz.md)',
+        ),
+      );
+    });
+
+    test('commitar-telas on, off the default branch: only the spec file is '
+        'committed and pushed', () async {
+      final git = _FakeScreensGit();
+      final ok = await publishSpecFileForIssue(
+        git: git,
+        specPath: 'specs/SPEC-117-raiz.md',
+        specId: 'SPEC-117',
+        config: config,
+        branch: 'spec/117-raiz',
+        defaultBranch: 'main',
+      );
+      expect(ok, isTrue);
+      expect(git.commits.single.$1, ['specs/SPEC-117-raiz.md']);
+      expect(git.commits.single.$2, 'docs(spec): SPEC-117 para a issue');
+    });
+
+    test('on the default branch nothing is committed: linked only when the '
+        'remote already has the file', () async {
+      for (final branch in ['main', 'master', 'trunk']) {
+        final git = _FakeScreensGit()..remoteFiles = {};
+        final ok = await publishSpecFileForIssue(
+          git: git,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: branch,
+          defaultBranch: 'trunk',
+        );
+        expect(ok, isFalse, reason: branch);
+        expect(git.commits, isEmpty, reason: branch);
+      }
+      final pushed = _FakeScreensGit()
+        ..remoteFiles = {'specs/SPEC-117-raiz.md'};
+      expect(
+        await publishSpecFileForIssue(
+          git: pushed,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: 'main',
+          defaultBranch: 'main',
+        ),
+        isTrue,
+      );
+      expect(pushed.commits, isEmpty);
+    });
+
+    test('commitar-telas off, or a push that fails: no link until the remote '
+        'has it', () async {
+      final off = _FakeScreensGit()..remoteFiles = {};
+      expect(
+        await publishSpecFileForIssue(
+          git: off,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config.copyWith(commitScreens: false),
+          branch: 'spec/117-raiz',
+          defaultBranch: 'main',
+        ),
+        isFalse,
+      );
+      expect(off.commits, isEmpty);
+      final failing = _FakeScreensGit()
+        ..remoteFiles = {}
+        ..pushError = true;
+      expect(
+        await publishSpecFileForIssue(
+          git: failing,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: 'spec/117-raiz',
+          defaultBranch: 'main',
+        ),
+        isFalse,
+      );
+      expect(
+        await publishSpecFileForIssue(
+          git: null,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+        ),
+        isFalse,
+      );
+    });
+
+    test('linkIssueSpecFile swaps only the plain line of that path', () {
+      const plain = 'Resumo.\n\nArquivo: `specs/SPEC-117-raiz.md`  \nCanvas: x';
+      final linked = linkIssueSpecFile(
+        plain,
+        path: 'specs/SPEC-117-raiz.md',
+        client: host,
+        ref: 'spec/117-raiz',
+      );
+      expect(
+        linked,
+        'Resumo.\n\nArquivo: [`specs/SPEC-117-raiz.md`](https://github.com/'
+        'ana-souza/calculadora/blob/spec/117-raiz/specs/SPEC-117-raiz.md)  \n'
+        'Canvas: x',
+      );
+      expect(
+        linkIssueSpecFile(
+          linked,
+          path: 'specs/SPEC-117-raiz.md',
+          client: host,
+          ref: 'outra',
+        ),
+        linked,
+      );
+      expect(
+        linkIssueSpecFile(
+          plain,
+          path: 'specs/SPEC-118.md',
+          client: host,
+          ref: 'x',
+        ),
+        plain,
+      );
+    });
+  });
+
+  test('"Criar issue" (SPEC-074) goes the Nova spec way: the dialog draft, '
+      'its milestone and labels ensured, issue: N written (T6)', () async {
+    final draft = IssueDraft(
+      specId: 'SPEC-117',
+      title: 'SPEC-117 · Tecla √',
+      body: withIssueMarker('Corpo editado no diálogo.', 'SPEC-117'),
+      labels: const ['enhancement', 'spec'],
+      milestone: '0.4.0',
+    );
+    final n = await createIssueForNewSpec(
+      client: host,
+      service: service,
+      repo: repo,
+      ws: ws,
+      spec: spec,
+      config: config,
+      draft: draft,
+      assignee: '@me',
+    );
+    expect(n, 474);
+    final issue = host.created[474]!;
+    expect(issue.title, 'SPEC-117 · Tecla √');
+    expect(issue.body, draft.body);
+    expect(issue.milestone, '0.4.0');
+    expect(issue.labels, ['enhancement', 'spec']);
+    expect(host.ensuredMilestones, ['0.4.0']);
+    expect(host.ensuredLabels, ['enhancement', 'spec']);
+    expect(issueInFile(), 474);
+    // R17: a second "Criar issue" finds issue: N and creates nothing.
+    expect(
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        draft: draft,
+      ),
+      474,
+    );
+    expect(host.created.keys, [474]);
+  });
+
+  test('a missing CLI says "não está instalado" (R3, T6)', () {
+    expect(
+      issueErrorMessage(
+        const GhException(
+          'gh não encontrado',
+          stderr: 'No such file or directory',
+          cliMissing: true,
+        ),
+      ),
+      'O GitHub CLI (gh) não está instalado. Instale o gh e tente de novo.',
+    );
+    expect(
+      issueErrorMessage(
+        const GlabException('glab não encontrado', cliMissing: true),
+      ),
+      startsWith('O GitLab CLI (glab) não está instalado.'),
+    );
+    expect(
+      issueErrorMessage(
+        const GhException('gh issue create falhou', stderr: 'HTTP 502'),
+      ),
+      'gh issue create falhou\nHTTP 502',
+    );
+  });
+
   group('IssueCreationController', () {
     late ProviderContainer c;
     late IssueHostClient? client;
@@ -216,6 +448,55 @@ void main() {
       expect(
         c.read(issueCreationProvider)[spec.id]!.error,
         'gh issue create falhou\nerror connecting to api.github.com',
+      );
+    });
+
+    test('two starts at once for the same spec, with a slow host, create '
+        'one issue (R17)', () async {
+      // The resolver answers late, so both calls are past their first
+      // await before either creates.
+      c.dispose();
+      c = ProviderContainer(
+        overrides: [
+          databaseOverride(db),
+          issueClientResolverProvider.overrideWithValue((ref, ws) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            return (
+              host as IssueHostClient?,
+              const IssueAvailability.ok(repo: 'ana-souza/calculadora'),
+            );
+          }),
+        ],
+      );
+      host.gate = Completer<void>();
+      final ctl = c.read(issueCreationProvider.notifier);
+      final a = ctl.start(ws, spec);
+      final b = ctl.start(ws, spec, retry: true);
+      final d = ctl.start(ws, spec);
+      while (host.createCalls == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      host.gate!.complete();
+      final results = await Future.wait([a, b, d]);
+      expect(results.whereType<int>().toList(), [474]);
+      expect(host.createCalls, 1);
+      expect(host.created.keys, [474]);
+      expect(issueInFile(), 474);
+      // After a failure to write issue: N, a retry still creates no second
+      // issue (covered above); a later start finds issue: N.
+      expect(await ctl.start(ws, spec, retry: true), 474);
+      expect(host.created.keys, [474]);
+    });
+
+    test('a CLI that went missing: the warning says it is not installed '
+        '(R3, T6)', () async {
+      host.createError = null;
+      client = _MissingHost();
+      final ctl = c.read(issueCreationProvider.notifier);
+      await ctl.start(ws, spec);
+      expect(
+        c.read(issueCreationProvider)[spec.id]!.error,
+        startsWith('O GitHub CLI (gh) não está instalado.'),
       );
     });
 
@@ -284,6 +565,45 @@ void main() {
     expect(duplicateIssueSpecs([a, b, other]).keys, [474]);
     expect(duplicateIssueSpecs([a, other]), isEmpty);
   });
+}
+
+/// A host whose `gh` is gone (exit 127 / not found).
+class _MissingHost extends FakeIssueHost {
+  @override
+  Future<int> create({
+    required String title,
+    required String body,
+    List<String> labels = const [],
+    String? milestone,
+    String? assignee,
+  }) async => throw const GhException(
+    'gh não encontrado',
+    stderr: 'gh: command not found',
+    cliMissing: true,
+  );
+}
+
+/// [IssueScreensGit] in memory: the commits asked for and the files of the
+/// remote branch.
+class _FakeScreensGit implements IssueScreensGit {
+  final commits = <(List<String>, String)>[];
+  Set<String> remoteFiles = {};
+  bool pushError = false;
+
+  @override
+  Future<String> commitAndPush(List<String> paths, String message) async {
+    if (pushError) throw Exception('push recusado');
+    commits.add((paths, message));
+    remoteFiles.addAll(paths);
+    return 'sha1';
+  }
+
+  @override
+  Future<String?> remoteSha() async => 'sha1';
+
+  @override
+  Future<bool> existsAt(String sha, String path) async =>
+      remoteFiles.contains(path);
 }
 
 /// A host whose creation fails like `gh`: message plus stderr.

@@ -58,6 +58,8 @@ As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho 
   - `## Telas` (R10).
 
   O texto vem do arquivo, sem IA. Uma seção vazia na spec não aparece na issue.
+
+  > **Nota (T6, 06/12):** o link `Arquivo:` só vale se o arquivo estiver no remote. Por isso, ao criar a issue (Nova spec, "Tentar de novo" e "Criar issue" manual), com `issues.commitar-telas: true` e fora da branch padrão, o app commita só o arquivo da spec na branch atual ("docs(spec): SPEC-NNN para a issue", trailer `Promptorium-Agente: app · SPEC-NNN R7`) e faz push antes de montar o corpo. Nenhum outro arquivo entra no commit, e na `main`/`master`/branch padrão o app nunca commita. Sem o commit (opção desligada, branch padrão ou push que falhou), `Arquivo:` sai como caminho em texto, e a sincronização troca pelo link quando o arquivo chega ao remote, a menos que o corpo tenha sido editado à mão. A Nova spec ganhou o campo **Versão** (próxima minor do projeto), que vira o `versao:` e, por R8, o milestone.
 - R8 · **Milestone da versão.** Com `issues.milestone-da-versao: true` (padrão), a issue vai para o milestone com o nome do `versao:` da spec. Se ele não existir, o app o cria. Spec sem `versao:` fica sem milestone.
 - R9 · **Labels.** `issues.labels` (lista) no `config.yml`, padrão `[enhancement]`. O `tipo:` da spec pode trocar a label (`correcao` → `bug`, por `issues.labels-por-tipo`). Uma label que não existe no repositório é criada. A Configuração do projeto edita as listas.
 - R10 · **Telas, de qualquer ferramenta ou agente.** O app não olha quem fez a tela: vale qualquer arquivo que chegou à pasta, por commit de um agente, do Protótipo ou de uma pessoa. Com `issues.telas: true` (padrão):
@@ -193,8 +195,8 @@ Do [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1),
 - [x] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
 - [x] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
 - [x] Telas commitadas depois da issue criada, por qualquer agente, entram na seção `## Telas` sem tocar no resto do corpo.
-- [ ] Nenhuma issue é criada sem spec; uma spec nunca ganha duas issues, nem com duas criações ao mesmo tempo ou depois de uma falha ao gravar o `issue:`.
-- [ ] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
+- [x] Nenhuma issue é criada sem spec; uma spec nunca ganha duas issues, nem com duas criações ao mesmo tempo ou depois de uma falha ao gravar o `issue:`.
+- [x] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
 - [x] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
 - [x] O selo e o filtro da lista distinguem aberta, em PR, concluída por merge, concluída, cancelada e duplicada, no GitHub e no GitLab; uma issue cancelada mostra o aviso na spec, sem mover nada.
 - [x] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
@@ -251,20 +253,35 @@ Teste do T5 em 05/12 com o app compilado (release, cópia do bundle, `XDG_DATA_H
   - [HTML e CSS no commit](../mockups/spec-116/e2e/e20-gitlab-html-com-css-no-commit.png)
   - [Bandeja](../mockups/spec-116/e2e/e21-bandeja-selos-inteiros.png)
 
+### T6 · Lacunas
+
+Em 06/12 o T6 fechou o que o T5 deixou em aberto. Cada correção tem um commit e testes, e foi conferida no app compilado. O app rodou num Xephyr (`:99`), porque a sessão gráfica estava bloqueada, com `XDG_DATA_HOME` isolado, nos mesmos repositórios de teste.
+
+| Lacuna | Correção | No app |
+|---|---|---|
+| "Criar issue" manual sem milestone nem labels | O diálogo segue o caminho da Nova spec: corpo no formato do projeto com marcador, milestone do `versao:`, labels de `labelsFor(tipo)` (todos editáveis), `ensureMilestone`/`ensureLabels` e o mesmo `createIssueForNewSpec`. Depois, a base da sincronização | passou: #20 com milestone 0.5.0 e labels `spec`, `enhancement` |
+| Sem `gh` (código 127) dizia "não deu para falar com o GitHub" | `ProcessException` e saída 127 viram `cliMissing`. O diagnóstico vira `ghMissing` ("Como instalar"), e o aviso diz "O GitHub CLI (gh) não está instalado" (ou glab) | coberto por testes; não repetido no app |
+| Diálogo em branco dizia `specs/SPEC-NNN` | Mostra a pasta do `config.yml` (`docs/specs/`) | passou |
+| `Closes #N` dizia "PR" no GitLab | `IssueHostKind.changeRequest`: "Closes #N no MR da spec" | passou |
+| `labels-cancelada` só no `config.yml` | Campo "Labels de cancelada" na Configuração › Issues. No GitLab: chips e "+ Label", salvos no `config.yml`. No GitHub: só a dica | passou (`adiada` salva) |
+| `Arquivo:` com 404 | R7, nota acima. Só o arquivo da spec é commitado e enviado antes da issue. Na branch padrão, o caminho fica em texto até chegar ao remote | passou: commit `docs(spec): SPEC-010 para a issue` com um arquivo só (um `README.md` sujo ficou fora); na `main`, #20 nasceu com o caminho em texto e virou link depois do push, sem comentário |
+| Rascunho do planner sem `versao:` | Campo **Versão** na Nova spec (em branco e rascunho), com a próxima minor do projeto: `version:` do `pubspec.yaml`, ou o maior `versao:` das specs. Vazio: sem `versao:` e sem milestone | passou: em branco 0.5.0 (#18), rascunho 0.6.0 (#19) |
+| Duas criações ao mesmo tempo | O `start()` marca a spec antes de qualquer `await`. Teste com host lento: três chamadas, uma issue | coberto por teste |
+| Links depois do merge | Já tinham teste no T4 ("after the merge the links go to the default branch") | coberto por teste |
+
+Telas do T6:
+
+- [Criar em branco: pasta e Versão](../mockups/spec-116/e2e/e22-criar-em-branco-pasta-e-versao.png)
+- [spec com `versao:` e issue](../mockups/spec-116/e2e/e23-spec-com-versao-e-issue.png)
+- [rascunho do planner com Versão](../mockups/spec-116/e2e/e24-rascunho-do-planner-com-versao.png)
+- ["Criar issue" com milestone e labels](../mockups/spec-116/e2e/e25-criar-issue-manual-milestone-e-labels.png)
+- [GitLab: labels de cancelada e "no MR"](../mockups/spec-116/e2e/e26-gitlab-labels-de-cancelada-e-closes-mr.png)
+- [GitHub: só a dica](../mockups/spec-116/e2e/e27-github-labels-de-cancelada-so-dica.png)
+
 ### Fica em aberto
 
-- Os critérios "uma spec nunca ganha duas issues" e "depois do merge os links apontam para a branch padrão" ficam sem marcar:
-  - O retry depois de falha passou e não duplicou. As criações simultâneas só têm cobertura nos testes do T2/T4.
-  - O repositório de teste trabalhou direto na `main`, então a troca de links depois do merge não foi exercida no app. Ela tem testes do T4.
-- O arquivo da spec não é commitado na criação. O link `Arquivo:` dá 404 até a spec ser enviada.
-- O "Criar issue" manual (SPEC-074) não preenche milestone nem labels.
-- O rascunho do planner não tem `versao:`, então o resumo do rodapé não mostra o milestone.
-- A simulação de "sem gh" (código 127) mostrou "não deu para falar com o GitHub" em vez de "não está instalado". Num `PATH` sem `gh` o diagnóstico é outro, e esse caso não foi testado.
-- Textos que não seguem a configuração:
-  - O diálogo em branco diz "specs/SPEC-NNN" mesmo com a pasta configurada em `docs/specs/`.
-  - A opção de `Closes #N` diz "PR" também no GitLab.
-- Não testados:
+- Depois do commit da spec, gravar `issue: N` deixa o arquivo modificado na branch. É o R6: o número só existe depois da issue. Quem troca de branch precisa commitar essa linha.
+- Não testados no app:
   - O aviso "Fechar #N" (R21) pede um dia de espera.
   - O `Closes #N` no MR criado pelo app espera o DT-55.
-  - As `labels-cancelada` não têm edição na tela, só no `config.yml`.
-
+  - A mensagem de `gh` ausente foi conferida por testes, não no app.

@@ -233,6 +233,10 @@ abstract class IssueHostClient {
 /// Base of `GhException` and `GlabException`.
 abstract class IssueHostException implements Exception {
   String get message;
+
+  /// The CLI (`gh` / `glab`) is not installed: not found, or the shell
+  /// answered 127 (R3).
+  bool get cliMissing;
 }
 
 /// The hidden marker of a body written by the app (R11, R17):

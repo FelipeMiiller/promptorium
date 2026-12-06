@@ -147,29 +147,37 @@ class _Summary extends StatelessWidget {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       if (plan.milestone != null)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.flag_outlined,
-              size: 13,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(width: 4),
-            const Text(
-              'milestone ',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-            Text(
-              plan.milestone!,
-              style: const TextStyle(
-                fontSize: 12,
-                fontFamily: AppFonts.mono,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
+        // Text.rich wraps in a narrow footer (Criar em branco) instead of
+        // overflowing.
+        Text.rich(
+          TextSpan(
+            children: [
+              const WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Icon(
+                    Icons.flag_outlined,
+                    size: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const TextSpan(
+                text: 'milestone ',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              TextSpan(
+                text: plan.milestone!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontFamily: AppFonts.mono,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ],
+          ),
         ),
       for (final l in plan.labels) IssueLabelChip(l),
     ],
@@ -204,12 +212,15 @@ class IssueLabelChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            name,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
+          Flexible(
+            child: Text(
+              name,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ),
           if (onRemove != null) ...[

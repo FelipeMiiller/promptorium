@@ -9,7 +9,10 @@ import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/issues/issue_new_spec.dart';
 import 'package:promptorium/features/issues/widgets/issue_creation_status.dart';
 import 'package:promptorium/features/issues/widgets/new_spec_issue_option.dart';
+import 'package:promptorium/features/issues/widgets/issues_config_section.dart';
 import 'package:promptorium/features/project/project_config.dart';
+import 'package:promptorium/features/specs/new_spec_dialog.dart';
+import 'package:promptorium/features/specs/spec_version.dart';
 import 'package:promptorium/ui/theme/app_theme.dart';
 
 import '../../helpers/test_db.dart';
@@ -95,7 +98,7 @@ void main() {
       expect(key('new-spec-issue-ask'), findsOneWidget);
       expect(find.text('Criar issue no GitHub'), findsOneWidget);
       expect(tester.widget<Checkbox>(key('new-spec-issue-check')).value, true);
-      expect(find.text('0.4.0'), findsOneWidget);
+      expect(find.textContaining('0.4.0', findRichText: true), findsOneWidget);
       expect(find.text('enhancement'), findsOneWidget);
       expect(find.text('spec'), findsOneWidget);
 
@@ -164,6 +167,117 @@ void main() {
       );
       expect(key('new-spec-issue-login'), findsOneWidget);
       expect(key('new-spec-issue-install'), findsNothing);
+    });
+  });
+
+  group('T6 · texts that follow the project', () {
+    Widget section(IssuesConfig value, void Function(IssuesConfig) on) =>
+        SizedBox(
+          width: 760,
+          child: SingleChildScrollView(
+            child: IssuesConfigSection(
+              workspace: ws,
+              value: value,
+              onChanged: on,
+            ),
+          ),
+        );
+
+    testWidgets('GitLab: "Closes #N no MR" and the cancelled labels can be '
+        'edited (R2, R19)', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      IssuesConfig? saved;
+      await pump(
+        tester,
+        section(const IssuesConfig(), (v) => saved = v),
+        availability: okGitlab,
+      );
+      expect(find.text('Closes #N no MR da spec'), findsOneWidget);
+      expect(find.textContaining('no PR'), findsNothing);
+      expect(key('config-issues-cancelled-wontfix'), findsOneWidget);
+      await tester.tap(key('config-issues-cancelled-add'));
+      await tester.pump();
+      await tester.enterText(key('config-issues-cancelled-input'), 'adiada');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(saved!.cancelledLabels, [
+        ...IssuesConfig.defaultCancelledLabels,
+        'adiada',
+      ]);
+    });
+
+    testWidgets('GitHub: "Closes #N no PR"; the cancelled labels only as a '
+        'hint (R19)', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, section(const IssuesConfig(), (_) {}));
+      expect(find.text('Closes #N no PR da spec'), findsOneWidget);
+      expect(key('config-issues-cancelled-add'), findsNothing);
+      expect(
+        find.textContaining('Só vale no GitLab', findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Criar em branco: the configured folder and the Versão, '
+        'which goes to the summary of the issue', (tester) async {
+      final db = memoryDatabase();
+      final c = ProviderContainer(
+        overrides: [
+          databaseOverride(db),
+          activeWorkspaceProvider.overrideWithValue(ws),
+          projectConfigProvider.overrideWith(
+            (ref, path) async => const ProjectConfig(
+              specsDir: 'docs/specs',
+              issues: IssuesConfig(labels: ['enhancement']),
+            ),
+          ),
+          issueAvailabilityProvider.overrideWith((ref, path) async => okGithub),
+          suggestedSpecVersionProvider.overrideWith(
+            (ref, path) async => '0.31.0',
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const Scaffold(body: NewSpecDialog()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<Text>(key('new-spec-blank-path')).data,
+        'Cria docs/specs/SPEC-NNN-<titulo>.md com status rascunho.',
+      );
+      expect(
+        tester.widget<TextField>(key('new-spec-version')).controller!.text,
+        '0.31.0',
+      );
+      expect(
+        find.descendant(
+          of: key('new-spec-issue-summary'),
+          matching: find.textContaining('0.31.0', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      // Empty: no milestone.
+      await tester.enterText(key('new-spec-version'), '');
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: key('new-spec-issue-summary'),
+          matching: find.textContaining('milestone', findRichText: true),
+        ),
+        findsNothing,
+      );
     });
   });
 
