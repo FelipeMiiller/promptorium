@@ -278,9 +278,10 @@ Telas do T6:
 - [GitLab: labels de cancelada e "no MR"](../mockups/spec-116/e2e/e26-gitlab-labels-de-cancelada-e-closes-mr.png)
 - [GitHub: só a dica](../mockups/spec-116/e2e/e27-github-labels-de-cancelada-so-dica.png)
 
+- T7: depois de gravar `issue: N`, o app commita e envia de novo só o arquivo da spec ("docs(spec): SPEC-NNN liga a issue #N"), nas mesmas condições do primeiro commit. A branch não fica com a spec modificada.
+
 ### Fica em aberto
 
-- Depois do commit da spec, gravar `issue: N` deixa o arquivo modificado na branch. É o R6: o número só existe depois da issue. Quem troca de branch precisa commitar essa linha.
 - Não testados no app:
   - O aviso "Fechar #N" (R21) pede um dia de espera.
   - O `Closes #N` no MR criado pelo app espera o DT-55.

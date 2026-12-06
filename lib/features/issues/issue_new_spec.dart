@@ -123,6 +123,34 @@ Future<bool> publishSpecFileForIssue({
   }
 }
 
+/// The commit of the `issue: N` line, right after the issue (R7, T6).
+String specIssueLineCommitMessage(String specId, int number) =>
+    'docs(spec): $specId liga a issue #$number';
+
+/// SPEC-116 R7 (T6) · after `issue: N` is written, commits and pushes the
+/// spec file again when [publishSpecFileForIssue] committed it (same
+/// conditions), so the branch is not left with the spec modified. Only the
+/// spec file; a failure only leaves the line uncommitted, as before.
+Future<void> commitSpecIssueLine({
+  required IssueScreensGit? git,
+  required String specPath,
+  required String specId,
+  required int number,
+  required IssuesConfig config,
+  String? branch,
+  String? defaultBranch,
+}) async {
+  if (git == null) return;
+  if (!config.commitScreens || isDefaultBranch(branch, defaultBranch)) return;
+  try {
+    await git.commitAndPush([
+      specPath,
+    ], specIssueLineCommitMessage(specId, number));
+  } catch (e) {
+    debugPrint('issue: $number de $specId sem commit: $e');
+  }
+}
+
 /// Creates the issue of [spec] and only then writes `issue: N` (R6).
 ///
 /// - Right before creating, the file is read again: a spec that already has
@@ -375,15 +403,16 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
       final specBranch = branch;
       final remote = availability.remote ?? 'origin';
       // R7 (T6): the spec file on the remote first, so `Arquivo:` opens.
+      final specGit = specBranch == null
+          ? null
+          : GitIssueScreensGit(
+              git,
+              branch: specBranch,
+              remote: remote,
+              trailer: 'Promptorium-Agente: app · ${spec.code} R7',
+            );
       final fileLinked = await publishSpecFileForIssue(
-        git: specBranch == null
-            ? null
-            : GitIssueScreensGit(
-                git,
-                branch: specBranch,
-                remote: remote,
-                trailer: 'Promptorium-Agente: app · ${spec.code} R7',
-              ),
+        git: specGit,
         specPath: spec.path,
         specId: spec.code,
         config: config.issues,
@@ -427,6 +456,16 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
               },
       );
       _set(spec.id, null);
+      // R7 (T6): the `issue: N` line goes to the remote too.
+      await commitSpecIssueLine(
+        git: specGit,
+        specPath: spec.path,
+        specId: spec.code,
+        number: n,
+        config: config.issues,
+        branch: specBranch,
+        defaultBranch: availability.defaultBranch,
+      );
       // SPEC-116 R14: the baseline of the first "Spec atualizada".
       try {
         final text = await ref.read(specServiceProvider).read(ws, spec);
