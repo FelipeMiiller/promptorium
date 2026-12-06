@@ -1,49 +1,50 @@
+import 'dart:async';
+
 import 'package:promptorium/core/git/issue_host.dart';
 
-/// [IssueHostClient] with the real URL formats of each host and a log of
-/// the milestone / label / create calls (SPEC-116 T3 tests).
-class FakeIssueHost implements IssueHostClient {
-  FakeIssueHost.github({this.repo = 'dono/calculadora'})
-    : kind = IssueHostKind.github,
-      webBase = 'https://github.com';
+class FakeHostException implements IssueHostException {
+  FakeHostException(this.message);
 
-  FakeIssueHost.gitlab({
-    this.repo = 'grupo/calculadora',
-    this.webBase = 'https://gitlab.example.com',
-  }) : kind = IssueHostKind.gitlab;
+  @override
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// An [IssueHostClient] in memory (SPEC-116): what was created, the
+/// milestones and labels ensured, and switches for failures and delays.
+class FakeIssueHost implements IssueHostClient {
+  FakeIssueHost({this.kind = IssueHostKind.github, this.nextNumber = 474});
 
   @override
   final IssueHostKind kind;
-  @override
-  final String repo;
-  @override
-  final String webBase;
+  int nextNumber;
 
-  final calls = <String>[];
-  int nextNumber = 474;
+  /// Issues created, by number.
+  final created =
+      <
+        int,
+        ({String title, String body, List<String> labels, String? milestone})
+      >{};
+  final ensuredMilestones = <String>[];
+  final ensuredLabels = <String>[];
+  final markerSearches = <String>[];
 
-  @override
-  String blobUrl(String ref, String path) => kind == IssueHostKind.github
-      ? '$webBase/$repo/blob/$ref/$path'
-      : '$webBase/$repo/-/blob/$ref/$path';
+  /// `create` throws this message.
+  String? createError;
 
-  @override
-  String rawUrl(String sha, String path) => kind == IssueHostKind.github
-      ? '$webBase/$repo/blob/$sha/$path?raw=true'
-      : '$webBase/$repo/-/raw/$sha/$path';
+  /// `create` waits for this before answering.
+  Completer<void>? gate;
 
-  @override
-  String issueUrl(int number) => kind == IssueHostKind.github
-      ? '$webBase/$repo/issues/$number'
-      : '$webBase/$repo/-/issues/$number';
+  /// `create` was called (and may be waiting at [gate]).
+  int createCalls = 0;
 
   @override
-  Future<void> ensureMilestone(String title) async =>
-      calls.add('milestone $title');
+  String get repo => 'ana-souza/calculadora';
 
   @override
-  Future<void> ensureLabels(Iterable<String> names) async =>
-      calls.add('labels ${names.join(',')}');
+  String get webBase => 'https://github.com';
 
   @override
   Future<int> create({
@@ -53,9 +54,45 @@ class FakeIssueHost implements IssueHostClient {
     String? milestone,
     String? assignee,
   }) async {
-    calls.add('create $title | ${labels.join(',')} | $milestone');
-    return nextNumber++;
+    createCalls++;
+    if (gate != null) await gate!.future;
+    if (createError != null) throw FakeHostException(createError!);
+    final n = nextNumber++;
+    created[n] = (
+      title: title,
+      body: body,
+      labels: labels,
+      milestone: milestone,
+    );
+    return n;
   }
+
+  @override
+  Future<void> ensureMilestone(String title) async =>
+      ensuredMilestones.add(title);
+
+  @override
+  Future<void> ensureLabels(Iterable<String> names) async =>
+      ensuredLabels.addAll(names);
+
+  @override
+  Future<int?> findByMarker(String marker) async {
+    markerSearches.add(marker);
+    for (final e in created.entries) {
+      if (e.value.body.contains(marker.trim())) return e.key;
+    }
+    return null;
+  }
+
+  @override
+  String issueUrl(int number) => '$webBase/$repo/issues/$number';
+
+  @override
+  String blobUrl(String ref, String path) => '$webBase/$repo/blob/$ref/$path';
+
+  @override
+  String rawUrl(String sha, String path) =>
+      '$webBase/$repo/blob/$sha/$path?raw=true';
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

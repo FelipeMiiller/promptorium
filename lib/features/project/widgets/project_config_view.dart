@@ -11,6 +11,7 @@ import '../../../ui/widgets/app_toast.dart';
 import '../../agents/widgets/agent_style.dart' show ToggleBox;
 import '../../critique/widgets/critique_gate_modes.dart';
 import '../../critique/widgets/knowledge_section.dart';
+import '../../issues/widgets/issues_config_section.dart';
 import '../../sessions/agent_names.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../specs/spec_file.dart' show SpecSubagent;
@@ -544,102 +545,6 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
     );
   }
 
-  /// Group "Issues do GitHub" (SPEC-074 R8–R10): in the `config.yml`, the
-  /// same for everyone who uses the repository in the app (P1).
-  Widget _issuesGroup() {
-    Widget toggle(
-      String key,
-      String title,
-      String detail,
-      bool value,
-      IssuesConfig Function(bool) set,
-    ) => MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Switch(
-              key: ValueKey('config-issues-$key'),
-              value: value,
-              activeThumbColor: AppColors.amber,
-              onChanged: (v) => setState(() => _issues = set(v)),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Container(
-      key: const ValueKey('config-issues-group'),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Issues do GitHub',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Vale para todos que usam este repositório no app.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-          toggle(
-            'closes',
-            'Closes #N no PR da spec',
-            'O PR de uma spec com issue: N fecha a issue no merge.',
-            _issues.closesInPr,
-            (v) => _issues.copyWith(closesInPr: v),
-          ),
-          toggle(
-            'comment',
-            'Comentar o andamento nas issues',
-            'Um comentário por spec, atualizado a cada nota de andamento do '
-                'agente. Quem acompanha a issue vê. Desligado por padrão.',
-            _issues.commentProgress,
-            (v) => _issues.copyWith(commentProgress: v),
-          ),
-          toggle(
-            'check',
-            'Conferir issues fechadas',
-            'A cada 10 minutos com o app aberto, e ao abrir o Quadro.',
-            _issues.checkClosed,
-            (v) => _issues.copyWith(checkClosed: v),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Group "Git" (SPEC-048 R1): the marking of agent commits.
   Widget _gitGroup(String path) {
     final git = ref.watch(gitVersionProvider);
@@ -838,7 +743,13 @@ class _ProjectConfigViewState extends ConsumerState<ProjectConfigView> {
       const SizedBox(height: 16),
       _gitGroup(path),
       const SizedBox(height: 16),
-      _issuesGroup(),
+      // SPEC-074 R8–R10 and SPEC-116 R4, R8–R11: the issues, in the
+      // `config.yml`, the same for everyone who uses the repository.
+      IssuesConfigSection(
+        workspace: widget.workspace,
+        value: _issues,
+        onChanged: (v) => setState(() => _issues = v),
+      ),
       _label('Formatar ao editar', '{arquivo} = arquivo editado pelo agente'),
       _field(
         const ValueKey('config-format'),

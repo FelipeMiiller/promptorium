@@ -9,7 +9,7 @@ import 'package:promptorium/features/issues/issue_screens.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/prototype/prototype_thumbnails.dart';
 
-import 'fake_issue_host.dart';
+import 'fake_body_host.dart';
 
 /// 1×1 PNG.
 const png1x1 = [

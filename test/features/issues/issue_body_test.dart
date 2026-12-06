@@ -5,7 +5,7 @@ import 'package:promptorium/core/git/issue_host.dart';
 import 'package:promptorium/features/issues/issue_body.dart';
 import 'package:promptorium/features/project/project_config.dart';
 
-import 'fake_issue_host.dart';
+import 'fake_body_host.dart';
 
 /// SPEC-116 R7–R9 · the body in the project's format, milestone and labels.
 void main() {

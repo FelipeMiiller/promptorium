@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/app_dialog.dart';
+import '../issues/widgets/new_spec_issue_option.dart';
 import '../sessions/widgets/session_style.dart';
 import 'spec_service.dart';
 
@@ -111,6 +112,14 @@ class _NewSpecDialogState extends ConsumerState<NewSpecDialog> {
                   Text(
                     _error!,
                     style: const TextStyle(fontSize: 12, color: AppColors.red),
+                  ),
+                ],
+                // SPEC-116 R5: the issue of the spec, by the project's mode.
+                if (ref.watch(activeWorkspaceProvider) case final ws?) ...[
+                  const SizedBox(height: 14),
+                  NewSpecIssueOption(
+                    key: const ValueKey('new-spec-blank-issue'),
+                    workspace: ws,
                   ),
                 ],
                 const SizedBox(height: 16),
