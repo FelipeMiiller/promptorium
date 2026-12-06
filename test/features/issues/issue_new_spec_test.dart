@@ -82,7 +82,7 @@ void main() {
     expect(issue.title, 'SPEC-117 · Tecla de raiz quadrada');
     expect(issue.milestone, '0.4.0');
     expect(issue.labels, ['enhancement', 'spec']);
-    expect(issue.body, contains('<!-- promptorium:spec SPEC-117 -->'));
+    expect(issue.body, contains('<!-- promptorium:spec SPEC-117 sha='));
     expect(host.ensuredMilestones, ['0.4.0']);
     expect(host.ensuredLabels, ['enhancement', 'spec']);
     expect(issueInFile(), 474);

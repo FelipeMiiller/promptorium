@@ -297,6 +297,7 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
       } catch (_) {
         branch = null;
       }
+      final specBranch = branch;
       final n = await createIssueForNewSpec(
         client: client,
         service: ref.read(specServiceProvider),
@@ -305,8 +306,8 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
         spec: spec,
         config: config.issues,
         lookup: retry,
-        ref: branch,
-        screens: branch == null
+        ref: specBranch,
+        screens: specBranch == null
             ? null
             : (text) async {
                 final dir = Directory(
@@ -317,7 +318,7 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
                   thumbnails: ref.read(prototypeThumbnailsProvider),
                   git: GitIssueScreensGit(
                     git,
-                    branch: branch,
+                    branch: specBranch,
                     trailer: 'Promptorium-Agente: app · ${spec.code} R10',
                   ),
                 ).build(
