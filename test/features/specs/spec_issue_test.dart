@@ -289,4 +289,10 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
   });
+
+  test('SPEC-116 R1 · the group of imported issues names GitHub or GitLab', () {
+    const g = (conversationId: null, specs: <Spec>[], fromIssues: true);
+    expect(trayGroupTitle(g), 'Das issues do GitHub · 0');
+    expect(trayGroupTitle(g, host: 'GitLab'), 'Das issues do GitLab · 0');
+  });
 }

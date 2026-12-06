@@ -57,6 +57,20 @@ final boardTrayOpenProvider = NotifierProvider<BoardTrayOpen, bool>(
 /// [fromIssues], "Das issues do GitHub") and its specs, in code order.
 typedef TrayGroup = ({int? conversationId, List<Spec> specs, bool fromIssues});
 
+/// The heading of a group of the Bandeja: [host] (GitHub or GitLab) names
+/// the imported issues; [conversation] is the title of the origin
+/// conversation (null = deleted).
+String trayGroupTitle(
+  TrayGroup g, {
+  String host = 'GitHub',
+  String? conversation,
+}) {
+  final n = g.specs.length;
+  if (g.fromIssues) return 'Das issues do $host · $n';
+  if (g.conversationId == null) return 'Outras · $n';
+  return 'Da conversa “${conversation ?? 'apagada'}” · $n';
+}
+
 /// The specs of the Bandeja grouped by the conversation of origin, the
 /// conversations in order of their newest spec, then the specs imported
 /// from GitHub issues (SPEC-074 R5), "Outras" last (R7).
@@ -334,11 +348,12 @@ class _BoardTrayState extends ConsumerState<BoardTray> {
 
     // SPEC-074 R11: "Criar issue" only with GitHub available (R2).
     final ws = ref.watch(activeWorkspaceProvider);
-    final github =
-        ws != null &&
-        ws.id == widget.workspaceId &&
-        (ref.watch(issueAvailabilityProvider(ws.path)).value?.available ??
-            false);
+    final availability = ws != null && ws.id == widget.workspaceId
+        ? ref.watch(issueAvailabilityProvider(ws.path)).value
+        : null;
+    final github = availability?.available ?? false;
+    // SPEC-116 R1: GitHub or GitLab in the group of the imported issues.
+    final hostLabel = availability?.hostLabel ?? 'GitHub';
 
     Widget card(Spec s) {
       final approved = s.status == SpecStatus.approved;
@@ -518,11 +533,7 @@ class _BoardTrayState extends ConsumerState<BoardTray> {
     Widget heading(TrayGroup g) {
       final id = g.conversationId;
       final title = id == null ? null : conversations[id];
-      final text = g.fromIssues
-          ? 'Das issues do GitHub · ${g.specs.length}'
-          : id == null
-          ? 'Outras · ${g.specs.length}'
-          : 'Da conversa “${title ?? 'apagada'}” · ${g.specs.length}';
+      final text = trayGroupTitle(g, host: hostLabel, conversation: title);
       return Padding(
         padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
         child: Row(
