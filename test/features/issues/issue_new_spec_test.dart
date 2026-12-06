@@ -319,6 +319,50 @@ void main() {
     });
   });
 
+  test('"Criar issue" (SPEC-074) goes the Nova spec way: the dialog draft, '
+      'its milestone and labels ensured, issue: N written (T6)', () async {
+    final draft = IssueDraft(
+      specId: 'SPEC-117',
+      title: 'SPEC-117 · Tecla √',
+      body: withIssueMarker('Corpo editado no diálogo.', 'SPEC-117'),
+      labels: const ['enhancement', 'spec'],
+      milestone: '0.4.0',
+    );
+    final n = await createIssueForNewSpec(
+      client: host,
+      service: service,
+      repo: repo,
+      ws: ws,
+      spec: spec,
+      config: config,
+      draft: draft,
+      assignee: '@me',
+    );
+    expect(n, 474);
+    final issue = host.created[474]!;
+    expect(issue.title, 'SPEC-117 · Tecla √');
+    expect(issue.body, draft.body);
+    expect(issue.milestone, '0.4.0');
+    expect(issue.labels, ['enhancement', 'spec']);
+    expect(host.ensuredMilestones, ['0.4.0']);
+    expect(host.ensuredLabels, ['enhancement', 'spec']);
+    expect(issueInFile(), 474);
+    // R17: a second "Criar issue" finds issue: N and creates nothing.
+    expect(
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        draft: draft,
+      ),
+      474,
+    );
+    expect(host.created.keys, [474]);
+  });
+
   test('a missing CLI says "não está instalado" (R3, T6)', () {
     expect(
       issueErrorMessage(

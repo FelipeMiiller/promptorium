@@ -145,6 +145,8 @@ Future<int> createIssueForNewSpec({
   String? ref,
   Future<String?> Function(String specText)? screens,
   bool fileLinked = true,
+  IssueDraft? draft,
+  String? assignee,
 }) {
   final key = issueCreationKey(ws, spec.code);
   final running = _inFlight[key];
@@ -161,6 +163,8 @@ Future<int> createIssueForNewSpec({
     ref: ref,
     screens: screens,
     fileLinked: fileLinked,
+    given: draft,
+    assignee: assignee,
   );
   _inFlight[key] = future;
   return future.whenComplete(() => _inFlight.remove(key));
@@ -178,6 +182,8 @@ Future<int> _create({
   String? ref,
   Future<String?> Function(String specText)? screens,
   bool fileLinked = true,
+  IssueDraft? given,
+  String? assignee,
 }) async {
   Future<SpecDocument> read() async {
     final text = await service.read(ws, spec);
@@ -196,6 +202,20 @@ Future<int> _create({
   int? number = _unlinked[key];
   if (number == null && lookup) {
     number = await client.findByMarker(SpecIssueMarker(spec.code).searchKey);
+  }
+  if (number == null && given != null) {
+    // "Criar issue" (SPEC-074, T6): the draft of the dialog, as edited.
+    await ensureDraftMetadata(client, given);
+    doc = await read();
+    final now = doc.issue;
+    if (now != null) return now;
+    number = await client.create(
+      title: given.title,
+      body: given.body,
+      labels: given.labels,
+      milestone: given.milestone,
+      assignee: assignee,
+    );
   }
   if (number == null) {
     final plan = NewSpecIssuePlan.of(
@@ -233,6 +253,7 @@ Future<int> _create({
       body: draft.body,
       labels: plan.labels,
       milestone: plan.milestone,
+      assignee: assignee,
     );
   }
   _unlinked[key] = number;
