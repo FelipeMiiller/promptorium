@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cabeçalho da spec com a issue</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab on">Specs</button><button class="tab">Ideias</button></div>
+<div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+<span class="sect">O cabeçalho da SPEC-117 em cada momento</span>
+
+<div class="card" style="gap:8px">
+<div class="row"><span class="mono muted">SPEC-117</span><b class="h">Tecla de raiz quadrada</b><span class="chip">rascunho</span><span class="chip mono">0.4.0</span>
+<span class="pill wait end"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"></path></svg>Criando a issue no GitHub…</span></div>
+<span class="hint">1 · Logo depois de criar. A spec já está gravada e pode ser editada; o selo some quando a issue existe.</span>
+</div>
+
+<div class="card" style="gap:8px">
+<div class="row"><span class="mono muted">SPEC-117</span><b class="h">Tecla de raiz quadrada</b><span class="chip">rascunho</span><span class="chip mono">0.4.0</span>
+<span class="end row"><a class="pill open" href="#" style="text-decoration:none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="2"></circle></svg>#474 aberta</a><button class="btn s">Atualizar a issue</button></span></div>
+<div class="row sm" style="gap:10px;flex-wrap:wrap"><span class="ms">milestone <b class="mono">0.4.0</b></span><span class="lab enh">enhancement</span><span class="lab spec">spec</span><span class="muted">· corpo atualizado pelo app às 14:02 · 0 telas</span></div>
+<span class="hint">2 · Criada. O frontmatter ganhou <span class="mono">issue: 474</span>. "Atualizar a issue" aparece quando <span class="mono">atualizar-corpo</span> está desligado e a spec mudou desde a última vez.</span>
+</div>
+
+<div class="card" style="gap:8px;border-color:#6b2f29">
+<div class="row"><span class="mono muted">SPEC-117</span><b class="h">Tecla de raiz quadrada</b><span class="chip">rascunho</span><span class="chip mono">0.4.0</span>
+<span class="pill fail end">Issue não criada</span></div>
+<div class="row" style="gap:10px;background:#2A1715;border:1px solid #6b2f29;border-radius:8px;padding:8px 10px"><span class="sm" style="color:#FFC2BB;flex:1"><span class="mono">gh: HTTP 502 · could not create issue</span> · a spec ficou sem <span class="mono">issue:</span>, nada se perdeu.</span><button class="btn s">Tentar de novo</button><button class="btn s">Ver o erro</button></div>
+<span class="hint">3 · Falhou. Antes de tentar de novo, o app procura a issue pelo marcador oculto da SPEC-117 e liga a que já existe, se a criação tiver dado certo lá.</span>
+</div>
+
+<div class="warn row" style="gap:10px"><span style="flex:1"><b>SPEC-118 e SPEC-117 apontam para a issue #474.</b> A sincronização das duas fica parada até uma delas se desligar.</span><button class="btn s">Desligar desta spec</button></div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

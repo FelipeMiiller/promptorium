@@ -493,6 +493,8 @@ class SpecHeader extends StatelessWidget {
     this.planned = false,
     this.agentCreated = false,
     this.issueBadge,
+    this.issueStatus,
+    this.issueNotice,
   });
 
   final String title;
@@ -531,6 +533,12 @@ class SpecHeader extends StatelessWidget {
   /// The `#N` of the linked issue, on the path line (SPEC-074 R1).
   final Widget? issueBadge;
 
+  /// SPEC-116 R6, R17: the issue being created, the failure or the shared
+  /// `issue: N`, below the title line.
+  final Widget? issueStatus;
+  /// The spec and its issue do not match (SPEC-116 R21): under the title.
+  final Widget? issueNotice;
+
   @override
   Widget build(BuildContext context) {
     final identity = Column(
@@ -556,7 +564,15 @@ class SpecHeader extends StatelessWidget {
               // SPEC-052 R6: on the path line, so the title keeps its width.
               if (issueBadge != null) ...[
                 const SizedBox(width: 8),
-                issueBadge!,
+                // SPEC-116 R20: the badge with its state and "Atualizar a
+                // issue" shrinks before the path line overflows.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: issueBadge!,
+                  ),
+                ),
               ],
               if (agentCreated) ...[
                 const SizedBox(width: 8),
@@ -742,6 +758,8 @@ class SpecHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             top,
+            ?issueStatus,
+            ?issueNotice,
             if (bottom != null) ...[const SizedBox(height: 10), bottom],
           ],
         ),

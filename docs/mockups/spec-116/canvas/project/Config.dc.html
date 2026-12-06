@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configuração do projeto, seção Issues</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="proj" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab">Visão geral</button><button class="tab on">Configuração</button><button class="tab">Instruções</button></div>
+<div class="body" style="grid-template-columns:200px 1fr 380px">
+<nav class="col br" style="gap:2px" aria-label="Seções">
+<button class="item">Geral</button><button class="item">Git e branches</button><button class="item">Review</button><button class="item on"><b>Issues</b></button><button class="item">Agentes</button><button class="item">Crítica</button>
+</nav>
+<section class="col" style="gap:14px;padding:16px 20px">
+<div class="row"><b class="h">Issues</b><span class="chip teal end"><span class="dot"></span>GitHub · gh com login</span></div>
+<span class="hint">Hospedagem detectada pelo remote <span class="mono">origin</span>, como no Review. Instância própria do GitLab: <span class="mono">hospedagem:</span> no config.</span>
+
+<div style="display:flex;flex-direction:column;gap:6px"><b>Criar issue ao criar a spec</b>
+<div class="seg" role="group" aria-label="Modo"><button>Automático</button><button class="on">Perguntar</button><button>Desligado</button></div>
+<span class="hint">Perguntar põe a caixa no rodapé da Nova spec, marcada. Vale para Nova spec, spec de ideia e spec de print.</span></div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 20px">
+<label class="cb sm"><input type="checkbox" checked><span><b>Milestone da versão</b><br><span class="hint">usa o <span class="mono">versao:</span>; cria se faltar</span></span></label>
+<label class="cb sm"><input type="checkbox" checked><span><b>Telas na issue</b><br><span class="hint">PNG e HTML de <span class="mono">docs/mockups/spec-NNN/</span></span></span></label>
+<label class="cb sm"><input type="checkbox" checked><span><b>Commitar as telas geradas</b><br><span class="hint">PNG do HTML na branch da spec</span></span></label>
+<label class="cb sm"><input type="checkbox"><span><b>Atualizar o corpo quando a spec muda</b><br><span class="hint">desligado: botão "Atualizar a issue"</span></span></label>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:6px"><b>Labels</b>
+<div class="row" style="flex-wrap:wrap;gap:6px"><span class="lab enh">enhancement ✕</span><span class="lab spec">spec ✕</span><button class="btn s">+ Label</button></div></div>
+
+<div style="display:flex;flex-direction:column;gap:6px"><b>Label por tipo de spec</b>
+<div class="row sm" style="gap:8px"><span class="chip mono">correcao</span><span class="muted">→</span><span class="lab bug">bug</span><span class="muted">no lugar de enhancement</span><button class="btn s end">+ Regra</button></div></div>
+
+<div class="row" style="margin-top:auto;border-top:1px solid #252B35;padding-top:12px"><span class="hint">Salvo no <span class="mono">config.yml</span>, versionado com o repositório.</span><span class="end row"><button class="btn">Descartar</button><button class="btn pri">Salvar</button></span></div>
+</section>
+<aside class="col bl" style="padding:16px">
+<span class="sect">config.yml</span>
+<pre class="ed">issues:
+  importar: true
+  comentar-andamento: false
+<span class="ln add">  criar-ao-criar-spec: perguntar</span><span class="ln add">  milestone-da-versao: true</span><span class="ln add">  labels: [enhancement, spec]</span><span class="ln add">  labels-por-tipo:</span><span class="ln add">    correcao: [bug]</span><span class="ln add">  telas: true</span><span class="ln add">  commitar-telas: true</span><span class="ln add">  atualizar-corpo: false</span></pre>
+<div class="card" style="gap:6px"><b class="sm">No GitLab</b><span class="hint">As mesmas chaves. O app usa o <span class="mono">glab</span>; sem ele, o selo vira "GitLab · instale o glab" com <u>Como instalar</u>.</span></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

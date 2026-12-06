@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:promptorium/core/git/gh_cli.dart';
 
 import 'package:promptorium/core/git/gh_issues.dart';
+import 'package:promptorium/core/git/glab_cli.dart';
 
 import '../../features/repository/fake_gh.dart';
 import 'fake_issues.dart';
@@ -50,6 +53,39 @@ void main() {
       throwsA(
         isA<GhException>().having((e) => '$e', 'text', contains('HTTP 502')),
       ),
+    );
+  });
+
+  test('gh missing (not found, or 127 from a wrapper) is cliMissing '
+      '(SPEC-116 R3)', () async {
+    Future<ProcessResult> exit127(
+      String exe,
+      List<String> args, {
+      String? workingDirectory,
+    }) async => ProcessResult(1, 127, '', 'gh: command not found');
+    Future<ProcessResult> notFound(
+      String exe,
+      List<String> args, {
+      String? workingDirectory,
+    }) async => throw const ProcessException('gh', [], 'No such file', 2);
+    for (final run in [exit127, notFound]) {
+      await expectLater(
+        GhCli(run, cwd: '/r').gh(['issue', 'create']),
+        throwsA(
+          isA<GhException>().having((e) => e.cliMissing, 'missing', true),
+        ),
+      );
+      await expectLater(
+        GlabCli(run, cwd: '/r').glab(['issue', 'create']),
+        throwsA(
+          isA<GlabException>().having((e) => e.cliMissing, 'missing', true),
+        ),
+      );
+    }
+    final failed = FakeGh()..releasesFail = true;
+    await expectLater(
+      GhCli(failed.call, cwd: '/r').releaseList(),
+      throwsA(isA<GhException>().having((e) => e.cliMissing, 'missing', false)),
     );
   });
 

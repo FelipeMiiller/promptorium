@@ -3,22 +3,32 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/git/gh_cli.dart';
 import '../../../core/git/gh_issues.dart';
+import '../../../core/git/git_service.dart' show gitServiceFactoryProvider;
+import '../../../core/git/issue_host.dart'
+    show IssueHostClient, SpecIssueMarker;
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
 import '../../../ui/widgets/app_toast.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../../specs/spec_service.dart';
+import '../../project/project_config.dart';
 import '../issue_availability.dart';
 import '../issue_create.dart';
+import '../issue_new_spec.dart';
+import '../issue_screens.dart' show GitIssueScreensGit;
+import '../issue_sync.dart' show issueSyncProvider;
 
-/// "Criar issue no GitHub" (SPEC-074 R11): the title and the text already
-/// put together from the spec, with optional labels, milestone and
-/// assignee. The spec gets `issue: N` only after the issue exists.
+/// "Criar issue no GitHub|GitLab" (SPEC-074 R11, SPEC-116 R2): the title
+/// and the text already put together from the spec, with optional labels,
+/// milestone and assignee. The spec gets `issue: N` only after the issue exists.
 
 /// Opens the dialog for [spec]; a notice says the number at the end.
+///
+/// SPEC-116 (T6): the same issue as the Nova spec's, already in the dialog:
+/// the body in the project's format with the marker, the milestone of
+/// `versao:` and the labels of `tipo:` (R7–R9), all editable.
 Future<int?> showCreateIssueDialog(
   BuildContext context,
   WidgetRef ref,
@@ -26,8 +36,28 @@ Future<int?> showCreateIssueDialog(
 ) async {
   final ws = await ref.read(workspacesRepoProvider).getById(spec.workspaceId);
   if (ws == null || !context.mounted) return null;
-  final text = await ref.read(specServiceProvider).read(ws, spec);
+  final text = await ref.read(specServiceProvider).read(ws, spec) ?? '';
+  final (client, _) = await issueClientOfWidget(ref, ws);
+  final config = await ref.read(projectConfigProvider(ws.path).future);
+  String? branch;
+  try {
+    branch = await ref.read(gitServiceFactoryProvider)(ws.path).currentBranch();
+  } catch (_) {
+    branch = null;
+  }
   if (!context.mounted) return null;
+  // `Arquivo:` starts as the path: the link goes in at "Criar issue", once
+  // the spec file is on the remote (R7).
+  final draft = client == null
+      ? null
+      : buildIssueDraft(
+          specText: text,
+          specPath: spec.path,
+          client: client,
+          ref: branch ?? 'HEAD',
+          config: config.issues,
+          linkFile: false,
+        );
   final messenger = ScaffoldMessenger.maybeOf(context);
   final n = await showAppDialog<int>(
     context: context,
@@ -35,8 +65,13 @@ Future<int?> showCreateIssueDialog(
     builder: (_) => CreateIssueDialog(
       workspace: ws,
       spec: spec,
-      title: SpecDocument.parse(text ?? '').title ?? spec.title,
-      body: issueBodyFromSpec(text ?? '', path: spec.path),
+      title: draft?.title ?? SpecDocument.parse(text).title ?? spec.title,
+      body: SpecIssueMarker.strip(
+        draft?.body ?? issueBodyFromSpec(text, path: spec.path),
+      ),
+      labels: draft?.labels ?? const [],
+      milestone: draft?.milestone,
+      branch: branch,
     ),
   );
   if (n != null) {
@@ -60,12 +95,24 @@ class CreateIssueDialog extends ConsumerStatefulWidget {
     required this.spec,
     required this.title,
     required this.body,
+    this.labels = const [],
+    this.milestone,
+    this.branch,
   });
 
   final Workspace workspace;
   final Spec spec;
   final String title;
+
+  /// Without the marker: it goes back in at "Criar issue".
   final String body;
+
+  /// The labels of `tipo:` and the milestone of `versao:` (R8, R9).
+  final List<String> labels;
+  final String? milestone;
+
+  /// The current branch: the `Arquivo:` link and the spec commit (R7).
+  final String? branch;
 
   @override
   ConsumerState<CreateIssueDialog> createState() => _CreateIssueDialogState();
@@ -74,15 +121,15 @@ class CreateIssueDialog extends ConsumerStatefulWidget {
 class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
   late final _title = TextEditingController(text: widget.title);
   late final _body = TextEditingController(text: widget.body);
-  final _labels = <String>[];
-  String? _milestone;
+  late final _labels = <String>[...widget.labels];
+  late String? _milestone = widget.milestone;
 
   /// `@me` = "eu".
   String? _assignee;
   List<GhLabel> _labelOptions = const [];
   List<String> _milestoneOptions = const [];
   List<String> _people = const [];
-  GhIssues? _client;
+  IssueHostClient? _client;
   bool _creating = false;
   String? _error;
 
@@ -101,13 +148,8 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
   }
 
   Future<void> _load() async {
-    final root = widget.workspace.path;
-    final a = await ref.read(issueAvailabilityProvider(root).future);
-    if (!mounted || !a.available || a.repo == null) return;
-    final client = GhIssues(
-      ref.read(ghCliFactoryProvider)(root),
-      repo: a.repo!,
-    );
+    final (client, _) = await issueClientOfWidget(ref, widget.workspace);
+    if (!mounted || client == null) return;
     setState(() => _client = client);
     unawaited(
       client.labels().then(
@@ -137,18 +179,73 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
       _error = null;
     });
     try {
-      final n = await createIssueForSpec(
+      final ws = widget.workspace;
+      final spec = widget.spec;
+      final (_, a) = await issueClientOfWidget(ref, ws);
+      final config = await ref.read(projectConfigProvider(ws.path).future);
+      final branch = widget.branch;
+      // R7 (T6): the spec file on the remote first, so `Arquivo:` opens;
+      // until it is there the path stays plain and the sync links it.
+      final specGit = branch == null
+          ? null
+          : GitIssueScreensGit(
+              ref.read(gitServiceFactoryProvider)(ws.path),
+              branch: branch,
+              remote: a.remote ?? 'origin',
+              trailer: 'Promptorium-Agente: app · ${spec.code} R7',
+            );
+      final linked = await publishSpecFileForIssue(
+        git: specGit,
+        specPath: spec.path,
+        specId: spec.code,
+        config: config.issues,
+        branch: branch,
+        defaultBranch: a.defaultBranch,
+      );
+      var body = _body.text;
+      if (linked) {
+        body = linkIssueSpecFile(
+          body,
+          path: spec.path,
+          client: client,
+          ref: branch ?? 'HEAD',
+        );
+      }
+      final n = await createIssueForNewSpec(
         client: client,
         service: ref.read(specServiceProvider),
         repo: ref.read(specsRepoProvider),
-        ws: widget.workspace,
-        spec: widget.spec,
-        title: _title.text,
-        body: _body.text,
-        labels: _labels,
-        milestone: _milestone,
+        ws: ws,
+        spec: spec,
+        config: config.issues,
+        draft: IssueDraft(
+          specId: spec.code,
+          title: _title.text.trim(),
+          body: withIssueMarker(body, spec.code),
+          labels: [..._labels],
+          milestone: _milestone,
+        ),
         assignee: _assignee,
       );
+      // R7 (T6): the `issue: N` line goes to the remote too.
+      await commitSpecIssueLine(
+        git: specGit,
+        specPath: spec.path,
+        specId: spec.code,
+        number: n,
+        config: config.issues,
+        branch: branch,
+        defaultBranch: a.defaultBranch,
+      );
+      // R14: the baseline of the first "Spec atualizada", as the Nova spec.
+      try {
+        final text = await ref.read(specServiceProvider).read(ws, spec);
+        if (text != null) {
+          await ref.read(issueSyncProvider).seed(spec, text, linkRef: branch);
+        }
+      } catch (e) {
+        debugPrint('Base da sincronização de ${spec.code}: $e');
+      }
       if (mounted) Navigator.of(context).pop(n);
     } catch (e) {
       if (mounted) {
@@ -193,9 +290,9 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                         children: [
                           Semantics(
                             header: true,
-                            child: const Text(
-                              'Criar issue no GitHub',
-                              style: TextStyle(
+                            child: Text(
+                              'Criar issue no ${a?.hostLabel ?? 'GitHub'}',
+                              style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -235,7 +332,7 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                     children: [
                       if (unavailable) ...[
                         Text(
-                          a.reason ?? 'GitHub indisponível.',
+                          a.reason ?? '${a.hostLabel} indisponível.',
                           key: const ValueKey('create-issue-unavailable'),
                           style: const TextStyle(
                             fontSize: 12.5,
@@ -280,6 +377,10 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                             items: [
                               for (final l in _labelOptions)
                                 (l.name, l.name, _labels.contains(l.name)),
+                              // R9: a label the repository lacks is created.
+                              for (final l in widget.labels)
+                                if (!_labelOptions.any((o) => o.name == l))
+                                  (l, '$l (será criada)', _labels.contains(l)),
                             ],
                             onSelected: (v) => _labels.contains(v)
                                 ? _labels.remove(v)
@@ -293,6 +394,10 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                               ('', 'nenhuma', _milestone == null),
                               for (final m in _milestoneOptions)
                                 (m, m, _milestone == m),
+                              // R8: the milestone of versao: is created.
+                              if (widget.milestone case final m?
+                                  when !_milestoneOptions.contains(m))
+                                (m, '$m (será criado)', _milestone == m),
                             ],
                             onSelected: (v) =>
                                 _milestone = v.isEmpty ? null : v,

@@ -9,10 +9,11 @@
 7. [Prompt](prompt.md): conversas sem worktree, modos, anexos, prompts salvos, transformar em spec.
 8. [Review](review.md): diff, comentários, pronto para merge, merge local e PR.
 9. [Crítica de abordagem](critica-de-abordagem.md): selos e análise das opções nos gates de decisão, base de princípios e modos.
-10. [Repositório](repositorio.md): releases, o que falta lançar, Criar release e o acompanhamento do workflow.
-11. [Código](codigo.md): árvore, editor, terminal, problemas, git e busca.
-12. [Ferramentas](ferramentas.md): agentes, skills e servidores MCP.
-13. [Configurações](configuracoes.md): consumo, execução de specs, sessões, aparência, hooks, provedores, backups.
-14. [Atalhos de teclado](atalhos.md)
-15. [Instalação](instalacao.md): pacotes, script, Flatpak e atualizações.
-16. [Desenvolvimento](desenvolvimento.md): requisitos, pacotes, testes, build, release e estrutura do código.
+10. [Issues da spec](issues.md): issue no GitHub ou no GitLab ao criar a spec, telas, corpo atualizado e estado no selo.
+11. [Repositório](repositorio.md): releases, o que falta lançar, Criar release e o acompanhamento do workflow.
+12. [Código](codigo.md): árvore, editor, terminal, problemas, git e busca.
+13. [Ferramentas](ferramentas.md): agentes, skills e servidores MCP.
+14. [Configurações](configuracoes.md): consumo, execução de specs, sessões, aparência, hooks, provedores, backups.
+15. [Atalhos de teclado](atalhos.md)
+16. [Instalação](instalacao.md): pacotes, script, Flatpak e atualizações.
+17. [Desenvolvimento](desenvolvimento.md): requisitos, pacotes, testes, build, release e estrutura do código.

@@ -145,6 +145,8 @@ class CliReviewHost implements ReviewHost {
         '--hostname',
         hostname,
       ], cwd);
+      // 127: the shell did not find the CLI (a wrapper that lost it).
+      if (auth.exitCode == 127) return missing();
       final output = '${auth.stdout}\n${auth.stderr}'.toLowerCase();
       if (auth.exitCode != 0 || output.contains('invalid token')) {
         if (RegExp(

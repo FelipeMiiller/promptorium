@@ -7,6 +7,9 @@ import 'package:promptorium/features/issues/issue_availability.dart';
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/review/review_host.dart';
 
+import 'package:promptorium/core/git/issue_host.dart';
+
+import '../../core/git/fake_glab.dart';
 import '../../core/git/fake_issues.dart';
 
 void main() {
@@ -132,6 +135,26 @@ void main() {
     expect(gitlab.reason, contains('DT-55'));
   });
 
+  test('a CLI on the PATH that the shell cannot run (127) is missing, not a '
+      'network problem (SPEC-116 R3)', () async {
+    for (final host in [
+      GithubHost(
+        (exe, args, {workingDirectory}) async => exe == 'which'
+            ? ProcessResult(1, 0, '/fake/bin/gh', '')
+            : ProcessResult(1, 127, '', 'gh: command not found'),
+      ),
+      GitlabHost(
+        (exe, args, {workingDirectory}) async => exe == 'which'
+            ? ProcessResult(1, 0, '/fake/bin/glab', '')
+            : ProcessResult(1, 127, '', 'glab: command not found'),
+      ),
+    ]) {
+      final a = await host.availability('/repo', '${host.id}.com');
+      expect(a.problem, HostProblem.missing, reason: host.id);
+      expect(a.installUrl, isNotNull);
+    }
+  });
+
   test('remote kinds: hosted, local path and invalid URL are told apart', () {
     for (final url in [
       'https://github.com/o/r.git',
@@ -220,10 +243,10 @@ void main() {
         'origin',
         'git@gitlab.com:ana/loja.git',
       ], workingDirectory: root.path);
+      // SPEC-116 R3: GitLab is a host, not "ainda não".
       a = await check(FakeIssuesGh());
-      expect(a.problem, IssueProblem.gitlab);
-      expect(a.reason, contains('só para GitHub'));
-      expect(a.title, 'Issues do GitLab ainda não');
+      expect(a.host, IssueHostKind.gitlab);
+      expect(a.title, isNot(contains('ainda não')));
 
       // Another host.
       await Process.run('git', [
@@ -266,6 +289,116 @@ void main() {
       expect(a.remote, 'origin');
       expect(githubRepoOf('https://github.com/o/r.git'), 'o/r');
       expect(githubRepoOf('/srv/r'), isNull);
+    });
+  });
+
+  group('issue availability on GitLab (SPEC-116 R3)', () {
+    late Directory root;
+
+    setUp(() async {
+      root = Directory.systemTemp.createTempSync('issue-avail-gl-');
+      await Process.run('git', [
+        'init',
+        '-q',
+        '-b',
+        'main',
+      ], workingDirectory: root.path);
+    });
+    tearDown(() => root.deleteSync(recursive: true));
+
+    Future<void> remote(String url) => Process.run('git', [
+      'remote',
+      'add',
+      'origin',
+      url,
+    ], workingDirectory: root.path);
+
+    Future<IssueAvailability> check(
+      FakeGlab fake, {
+      ProjectConfig config = const ProjectConfig(),
+    }) => issueAvailability(
+      root: root.path,
+      git: GitService(root.path),
+      gh: GhCli(fake.call, cwd: root.path),
+      config: config,
+    );
+
+    test('available: the project path, the default branch and the account; '
+        'the client is GlabIssues', () async {
+      await remote('git@gitlab.com:ana/lojas/loja-da-ana.git');
+      final fake = FakeGlab();
+      final a = await check(fake);
+      expect(a.available, isTrue);
+      expect(a.host, IssueHostKind.gitlab);
+      expect(a.hostName, 'gitlab.com');
+      expect(a.repo, 'ana/lojas/loja-da-ana');
+      expect(a.defaultBranch, 'main');
+      expect(a.account, 'ana');
+      expect(
+        a.issueUrl(12),
+        'https://gitlab.com/ana/lojas/loja-da-ana/-/issues/12',
+      );
+      final client = issueClientFor(a, runner: fake.call, root: root.path);
+      expect(client?.kind, IssueHostKind.gitlab);
+      expect(client?.repo, 'ana/lojas/loja-da-ana');
+    });
+
+    test('self-hosted by hospedagem: in the config', () async {
+      await remote('https://git.empresa.com/time/app.git');
+      final fake = FakeGlab(hostname: 'git.empresa.com', project: 'time/app');
+      final none = await check(fake);
+      expect(none.problem, IssueProblem.otherHost);
+      expect(none.reason, contains('hospedagem:'));
+      final a = await check(
+        fake,
+        config: const ProjectConfig(
+          host: 'git.empresa.com',
+          hostType: 'gitlab',
+        ),
+      );
+      expect(a.available, isTrue);
+      expect(a.hostName, 'git.empresa.com');
+      expect(
+        fake.glabCalls.last,
+        containsAll(['--hostname', 'git.empresa.com']),
+      );
+      expect(a.loginCommand, 'glab auth login --hostname git.empresa.com');
+    });
+
+    test('glab missing, logged out, offline and issues off', () async {
+      await remote('https://gitlab.com/ana/lojas/loja-da-ana.git');
+      var a = await check(FakeGlab(hasGlab: false));
+      expect(a.problem, IssueProblem.ghMissing);
+      expect(a.title, 'O GitLab CLI (glab) não está instalado');
+      expect(a.installUrl, contains('gitlab-org/cli'));
+
+      a = await check(FakeGlab(authed: false));
+      expect(a.problem, IssueProblem.ghLoggedOut);
+      expect(a.title, 'O glab não está logado em gitlab.com');
+      expect(a.reason, contains('glab auth login --hostname gitlab.com'));
+      expect(a.reason, isNot(contains('DT-55')));
+
+      a = await check(FakeGlab()..offline = true);
+      expect(a.problem, IssueProblem.network);
+      expect(a.reason, isNot(contains('DT-55')));
+
+      a = await check(FakeGlab(issuesEnabled: false));
+      expect(a.problem, IssueProblem.issuesDisabled);
+      expect(a.settingsUrl, 'https://gitlab.com/ana/lojas/loja-da-ana/edit');
+    });
+
+    test('glab 1.36 says "Invalid token provided" but the API answers: '
+        'the issues work', () async {
+      await remote('https://gitlab.com/ana/lojas/loja-da-ana.git');
+      final a = await check(FakeGlab()..staleAuthStatus = true);
+      expect(a.available, isTrue);
+      expect(a.account, 'ana');
+    });
+
+    test('gitlabProjectOf keeps the subgroups', () {
+      expect(gitlabProjectOf('git@gitlab.com:a/b/c.git'), 'a/b/c');
+      expect(gitlabProjectOf('https://gitlab.com/a/b'), 'a/b');
+      expect(gitlabProjectOf('/srv/r'), isNull);
     });
   });
 }

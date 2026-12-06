@@ -20,14 +20,18 @@ void main() {
       '- R1 · Botão “Exportar CSV” na lista de pedidos\n'
       '- R2 · Filtro por período antes de exportar\n';
 
-  test('the text: the Objetivo, the requirements as a checklist and the '
-      'path of the spec (P6)', () {
+  test('the text (SPEC-116 R7): the Objetivo, the path, the requirements '
+      'by range instead of a checklist, and the marker', () {
     expect(
       issueBodyFromSpec(text, path: 'docs/specs/SPEC-027-exportar.md'),
-      'A loja precisa mandar os pedidos do mês para a contabilidade.\n\n'
-      '- [ ] R1 · Botão “Exportar CSV” na lista de pedidos\n'
-      '- [ ] R2 · Filtro por período antes de exportar\n\n'
-      'Spec: `docs/specs/SPEC-027-exportar.md` (Promptorium)',
+      startsWith(
+        'A loja precisa mandar os pedidos do mês para a contabilidade.\n\n'
+        'Arquivo: `docs/specs/SPEC-027-exportar.md`\n\n'
+        '## Requisitos\n\n'
+        '- **R1–R2:** botão “Exportar CSV” na lista de pedidos; filtro por '
+        'período antes de exportar.\n\n'
+        '<!-- promptorium:spec SPEC-027 sha=',
+      ),
     );
   });
 

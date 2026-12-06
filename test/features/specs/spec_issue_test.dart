@@ -276,10 +276,23 @@ void main() {
         findsNWidgets(3),
       );
 
+      // SPEC-116 R20: in the Bandeja the badge has its own line under the
+      // code (it no longer shares it and gets cut).
+      expect(
+        tester.getTopLeft(find.text('#226').first).dy,
+        greaterThan(tester.getBottomLeft(find.text('SPEC-023').first).dy),
+      );
+
       await pump(tester, BoardTray(workspaceId: 1, specs: [spec(issue: null)]));
       expect(find.byKey(const ValueKey('issue-badge-SPEC-023')), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     });
+  });
+
+  test('SPEC-116 R1 · the group of imported issues names GitHub or GitLab', () {
+    const g = (conversationId: null, specs: <Spec>[], fromIssues: true);
+    expect(trayGroupTitle(g), 'Das issues do GitHub · 0');
+    expect(trayGroupTitle(g, host: 'GitLab'), 'Das issues do GitLab · 0');
   });
 }

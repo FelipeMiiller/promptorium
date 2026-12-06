@@ -6,9 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/git/gh_issues.dart';
+import '../../core/git/issue_host.dart';
 import '../../data/providers.dart';
 import '../project/project_config.dart';
 import 'issue_availability.dart';
+import 'issue_status_cache.dart';
+import 'issue_sync.dart';
 
 /// The state of the linked issues (SPEC-074 R9): checked when the Quadro
 /// opens and every 10 minutes with the app open, in one query per
@@ -38,6 +41,33 @@ SpecsCompanion? issueStateChange(Spec spec, GhIssueState s) {
     issueClosedBy: Value(closedBy),
   );
 }
+
+/// [s] read at [at] (R19: "conferido há 2 h").
+IssueStatus withCheckedAt(IssueStatus s, DateTime at) => IssueStatus(
+  number: s.number,
+  lifecycle: s.lifecycle,
+  reopened: s.reopened,
+  closedAt: s.closedAt,
+  closedBy: s.closedBy,
+  changeRequest: s.changeRequest,
+  duplicateOf: s.duplicateOf,
+  checkedAt: at,
+);
+
+/// The SPEC-074 columns of a detailed state (the Quadro and the progress
+/// comment still read them).
+GhIssueState legacyIssueState(IssueStatus s, IssueHostKind kind) =>
+    GhIssueState(
+      number: s.number,
+      found: s.found,
+      closed: s.closed,
+      closedAt: s.closed ? s.closedAt : null,
+      closedBy: !s.closed
+          ? null
+          : s.lifecycle == IssueLifecycle.merged && s.changeRequest != null
+          ? '${kind.changeRequest} #${s.changeRequest}'
+          : 'à mão',
+    );
 
 /// How often the states are checked with the app open (null = never by
 /// itself: the tests, where a periodic timer would outlive the test).
@@ -86,13 +116,24 @@ class IssueStateWatcher {
       if (linked.isEmpty) return 0;
       final ws = await _ref.read(workspacesRepoProvider).getById(workspaceId);
       if (ws == null) return 0;
-      if (!ProjectConfig.loadSync(ws.path).issues.checkClosed) return 0;
+      final config = ProjectConfig.loadSync(ws.path).issues;
+      if (!config.checkClosed) return 0;
+      // SPEC-116 R18, R19: the detailed state, on GitHub or GitLab.
+      final (host, _) = await issueClientOf(_ref, ws);
+      if (host != null) {
+        return await _checkDetailed(host, ws, linked, config.cancelledLabels);
+      }
       final (client, _) = await githubIssuesOf(_ref, ws);
       // Without GitHub the badge stays, without the state (R2).
       if (client == null) return 0;
       final states = {
-        for (final s in await client.states(linked.map((s) => s.issueNumber!)))
-          s.number: s,
+        for (final s in await client.statuses(
+          linked.map((s) => s.issueNumber!),
+        ))
+          s.number: GhIssueState.fromStatus(
+            s,
+            changeRequest: client.kind.changeRequest,
+          ),
       };
       var changed = 0;
       for (final spec in linked) {
@@ -108,6 +149,44 @@ class IssueStateWatcher {
       debugPrint('Estado das issues: $e');
       return 0;
     }
+  }
+
+  /// One query for the workspace; a failed one keeps the last state of
+  /// each issue (its tooltip says when it was checked).
+  Future<int> _checkDetailed(
+    IssueHostClient client,
+    Workspace ws,
+    List<Spec> linked,
+    List<String> cancelledLabels,
+  ) async {
+    final List<IssueStatus> statuses;
+    try {
+      statuses = await client.statuses(
+        linked.map((s) => s.issueNumber!).toSet(),
+        cancelledLabels: cancelledLabels,
+      );
+    } catch (e) {
+      debugPrint('Estado das issues: $e');
+      return 0;
+    }
+    final now = _ref.read(issueSyncClockProvider)();
+    final byNumber = {for (final s in statuses) s.number: s};
+    final repo = _ref.read(specsRepoProvider);
+    final sync = _ref.read(issueSyncProvider);
+    var changed = 0;
+    for (final spec in linked) {
+      final read = byNumber[spec.issueNumber];
+      if (read == null) continue;
+      final s = read.checkedAt != null ? read : withCheckedAt(read, now);
+      final before = _ref.read(issueStatusProvider(spec.id));
+      await storeIssueStatus(_ref, spec.id, s, client.kind);
+      final change = issueStateChange(spec, legacyIssueState(s, client.kind));
+      if (change != null) await repo.update(spec.id, change);
+      if (change != null || before?.status != s) changed++;
+      await sync.noteState(spec, s);
+    }
+    unawaited(sync.checkRemote(ws, linked));
+    return changed;
   }
 
   void dispose() {

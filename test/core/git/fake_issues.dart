@@ -86,6 +86,21 @@ class FakeIssuesGh {
   /// hand).
   final closedByPr = <int, int>{};
 
+  /// SPEC-116 · `stateReason` (COMPLETED, NOT_PLANNED, DUPLICATE,
+  /// REOPENED), the open PR that closes an open issue, `duplicateOf` and
+  /// who closed it.
+  final stateReason = <int, String>{};
+  final openPr = <int, int>{};
+  final duplicateOf = <int, int>{};
+  final closedByLogin = <int, String>{};
+
+  /// Milestones (all states) and labels created through the API.
+  final milestoneTitles = <String>['v1.2', 'v1.3'];
+  final createdLabels = <String>[];
+
+  /// Bodies read from `-F body=@file`.
+  final fileBodies = <String>[];
+
   Future<ProcessResult> call(
     String exe,
     List<String> args, {
@@ -142,8 +157,15 @@ class FakeIssuesGh {
     );
     String field(String name) {
       for (var i = 0; i < args.length - 1; i++) {
-        if (args[i] == '-f' && args[i + 1].startsWith('$name=')) {
-          return args[i + 1].substring(name.length + 1);
+        if ((args[i] == '-f' || args[i] == '-F') &&
+            args[i + 1].startsWith('$name=')) {
+          final v = args[i + 1].substring(name.length + 1);
+          if (args[i] == '-F' && v.startsWith('@')) {
+            final text = File(v.substring(1)).readAsStringSync();
+            fileBodies.add(text);
+            return text;
+          }
+          return v;
         }
       }
       return '';
@@ -153,6 +175,12 @@ class FakeIssuesGh {
     final uri = Uri.parse(path);
     final seg = uri.pathSegments;
     // repos/o/r/issues/N
+    if (seg.length == 5 && seg[3] == 'issues' && method == 'PATCH') {
+      final i = issues[int.parse(seg[4])];
+      if (i == null) return fail('gh: Not Found (HTTP 404)');
+      i['body'] = field('body');
+      return ok(i);
+    }
     if (seg.length == 5 && seg[3] == 'issues') {
       final i = issues[int.parse(seg[4])];
       return i == null ? fail('gh: Not Found (HTTP 404)') : ok(i);
@@ -177,11 +205,18 @@ class FakeIssuesGh {
       }
       return ok(comments[n] ?? const []);
     }
+    if (seg.length == 4 && seg[3] == 'milestones' && method == 'POST') {
+      milestoneTitles.add(field('title'));
+      return ok({'title': field('title')});
+    }
     if (seg.length == 4 && seg[3] == 'milestones') {
       return ok([
-        {'title': 'v1.2'},
-        {'title': 'v1.3'},
+        for (final t in milestoneTitles) {'title': t},
       ]);
+    }
+    if (seg.length == 4 && seg[3] == 'labels' && method == 'POST') {
+      createdLabels.add(field('name'));
+      return ok({'name': field('name')});
     }
     if (seg.length == 4 && seg[3] == 'assignees') {
       return ok([
@@ -193,6 +228,14 @@ class FakeIssuesGh {
   }
 
   Map<String, Object?> _search(String q, String page) {
+    // `"<phrase>" in:body repo:o/r is:issue` (findByMarker).
+    final phrase = RegExp(r'^"([^"]+)" in:body').firstMatch(q)?.group(1);
+    if (phrase != null) {
+      final hits = issues.values
+          .where((i) => '${i['body']}'.contains(phrase))
+          .toList();
+      return {'total_count': hits.length, 'items': hits};
+    }
     final terms = q.split(' ');
     bool has(String t) => terms.contains(t);
     final labels = [
@@ -245,14 +288,32 @@ class FakeIssuesGh {
       repoNode['i$n'] = {
         'number': n,
         'state': closed ? 'CLOSED' : 'OPEN',
+        'stateReason': stateReason[n] ?? (closed ? 'COMPLETED' : null),
         'closedAt': i['closed_at'],
+        'duplicateOf': duplicateOf[n] == null
+            ? null
+            : {'number': duplicateOf[n]},
+        'closedByPullRequestsReferences': {
+          'nodes': [
+            if (openPr[n] != null) {'number': openPr[n], 'state': 'OPEN'},
+            if (closedByPr[n] != null)
+              {'number': closedByPr[n], 'state': 'MERGED'},
+          ],
+        },
         'timelineItems': {
           'nodes': [
             if (closed)
               {
+                'actor': closedByLogin[n] == null
+                    ? null
+                    : {'login': closedByLogin[n]},
                 'closer': closedByPr[n] == null
                     ? null
-                    : {'__typename': 'PullRequest', 'number': closedByPr[n]},
+                    : {
+                        '__typename': 'PullRequest',
+                        'number': closedByPr[n],
+                        'merged': true,
+                      },
               },
           ],
         },

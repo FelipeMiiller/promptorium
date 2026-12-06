@@ -188,6 +188,18 @@ abstract final class AppSettingKeys {
   /// Why the spec waits for quota, JSON (R8).
   static String specQuotaWait(int specId) => 'spec.$specId.quotaWait';
 
+  /// Last detailed state of the linked issue, JSON (SPEC-116 R18, R19):
+  /// a failed check keeps it.
+  static String specIssueStatus(int specId) => 'spec.$specId.issueStatus';
+
+  /// What the last sync of the issue sent, JSON (SPEC-116 R11–R15):
+  /// requirements by ID, screens, remote commit, link ref.
+  static String specIssueSync(int specId) => 'spec.$specId.issueSync';
+
+  /// The divergence warning "Manter" dismissed (SPEC-116 R21).
+  static String specIssueWarnDismissed(int specId) =>
+      'spec.$specId.issueWarnDismissed';
+
   /// Model and effort of the line "Revisão" of the plan of a spec run in
   /// Automático (`sonnet|medium`, SPEC-035 R4, R8).
   static String orchestratorReviewOf(int specId) =>

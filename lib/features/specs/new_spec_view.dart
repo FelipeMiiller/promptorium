@@ -28,6 +28,8 @@ import '../critique/critique_service.dart';
 import '../critique/critique_state.dart';
 import '../critique/widgets/critique_badge.dart';
 import '../critique/widgets/critique_button.dart';
+import '../issues/issue_new_spec.dart' show startIssueForNewSpec;
+import '../issues/widgets/new_spec_issue_option.dart';
 import '../critique/widgets/critique_panel.dart';
 import '../debts/widgets/question_debt_actions.dart';
 import '../ideas/widgets/idea_field.dart';
@@ -40,6 +42,7 @@ import '../sessions/widgets/session_style.dart';
 import 'new_spec_dialog.dart';
 import 'spec_draft.dart';
 import 'spec_planner.dart';
+import 'spec_version.dart';
 import 'spec_prints.dart';
 import 'widgets/plan_critique_section.dart';
 import 'widgets/print_cards.dart';
@@ -379,7 +382,10 @@ class _IdeaState extends ConsumerState<_Idea> {
 
   Future<void> _blank() async {
     final spec = await showNewSpecDialog(context);
-    if (spec != null) widget.onCreated(spec, plan: false);
+    if (spec == null) return;
+    // SPEC-116 R5, R6: the spec first; the issue after, in the background.
+    startIssueForNewSpec(ref, _ws, spec);
+    widget.onCreated(spec, plan: false);
   }
 
   Future<void> _verify() async {
@@ -1699,8 +1705,30 @@ class _DraftPanel extends ConsumerStatefulWidget {
 
 class _DraftPanelState extends ConsumerState<_DraftPanel> {
   late final _title = TextEditingController(text: widget.data.title);
+
+  /// SPEC-116 (T6): the `versao:` of the spec and the milestone of its
+  /// issue, starting at the next minor version of the project.
+  final _version = TextEditingController();
+  bool _versionTouched = false;
   bool _creating = false;
   bool _createFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      suggestedSpecVersionProvider(widget.workspace.path),
+      (_, next) => _suggest(next.value),
+      fireImmediately: true,
+    );
+  }
+
+  /// The next minor version, until the person types (T6).
+  void _suggest(String? v) {
+    if (v == null || _versionTouched || _version.text.isNotEmpty) return;
+    _version.text = v;
+    if (mounted) setState(() {});
+  }
 
   @override
   void didUpdateWidget(_DraftPanel old) {
@@ -1712,6 +1740,7 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
   @override
   void dispose() {
     _title.dispose();
+    _version.dispose();
     super.dispose();
   }
 
@@ -1727,7 +1756,13 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
     try {
       final spec = await ref
           .read(specPlannerProvider.notifier)
-          .create(widget.workspace, title: _title.text);
+          .create(
+            widget.workspace,
+            title: _title.text,
+            version: _version.text.trim(),
+          );
+      // SPEC-116 R5, R6: the spec first; the issue after, in the background.
+      startIssueForNewSpec(ref, widget.workspace, spec);
       widget.onCreated(spec, plan: _planNext);
     } catch (e) {
       debugPrint('Criar spec do rascunho: $e');
@@ -1776,6 +1811,7 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
     ];
     final planner = ref.read(specPlannerProvider.notifier);
     final folder = ProjectConfig.loadSync(widget.workspace.path).specsDir;
+    final version = _version.text.trim();
     final draftLinks =
         ref
             .watch(
@@ -1837,6 +1873,41 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
                         .read(specPlannerProvider.notifier)
                         .editTitle(widget.workspace, text);
                   },
+                ),
+                const SizedBox(height: 14),
+                const _Label('Versão'),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 140,
+                      child: TextField(
+                        key: const ValueKey('new-spec-draft-version'),
+                        controller: _version,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontFamily: AppFonts.mono,
+                          color: AppColors.text,
+                        ),
+                        decoration: _fieldDecoration(
+                          hint: 'ex.: 0.31.0',
+                          dense: true,
+                        ),
+                        onChanged: (_) =>
+                            setState(() => _versionTouched = true),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Vira o versao: da spec e o milestone da issue. '
+                        'Vazia, sem milestone.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 const _Label('Objetivo'),
@@ -1973,6 +2044,14 @@ class _DraftPanelState extends ConsumerState<_DraftPanel> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                // SPEC-116 R5: the issue of the spec, by the project's mode.
+                NewSpecIssueOption(
+                  key: const ValueKey('new-spec-issue'),
+                  workspace: widget.workspace,
+                  version: version.isEmpty ? null : version,
+                  type: d.isBug ? 'bug' : null,
+                ),
+                const SizedBox(height: 10),
                 _PlanNextOption(
                   value: planNext,
                   onChanged: (v) => ref

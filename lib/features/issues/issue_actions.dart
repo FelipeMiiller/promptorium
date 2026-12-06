@@ -4,8 +4,8 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/git/gh_cli.dart';
 import '../../core/git/gh_issues.dart';
+import '../../core/git/issue_host.dart' show IssueHostClient;
 import '../../data/providers.dart';
 import '../../ui/shell/navigation.dart';
 import '../../ui/theme/tokens.dart';
@@ -23,25 +23,18 @@ import 'widgets/issue_badge.dart';
 /// The actions of a spec linked to an issue (SPEC-074 R6, R7): refine with
 /// the Claude, update with the issue and unlink.
 
-/// The issues client of a workspace, or null without GitHub (R2).
-Future<(GhIssues?, IssueAvailability)> issuesClient(
+/// The issues client of a workspace, GitHub or GitLab, or null without a
+/// host (SPEC-116 R1, R2).
+Future<(IssueHostClient?, IssueAvailability)> issuesClient(
   Ref ref,
   Workspace ws,
-) async {
-  final a = await ref.read(issueAvailabilityProvider(ws.path).future);
-  if (!a.available || a.repo == null) return (null, a);
-  return (GhIssues(ref.read(ghCliFactoryProvider)(ws.path), repo: a.repo!), a);
-}
+) => issueClientOf(ref, ws);
 
 /// [issuesClient] for widgets.
-Future<(GhIssues?, IssueAvailability)> issuesClientOf(
+Future<(IssueHostClient?, IssueAvailability)> issuesClientOf(
   WidgetRef ref,
   Workspace ws,
-) async {
-  final a = await ref.read(issueAvailabilityProvider(ws.path).future);
-  if (!a.available || a.repo == null) return (null, a);
-  return (GhIssues(ref.read(ghCliFactoryProvider)(ws.path), repo: a.repo!), a);
-}
+) => issueClientOfWidget(ref, ws);
 
 void _toast(BuildContext context, String text) =>
     ScaffoldMessenger.maybeOf(context)?.showAppToast(
@@ -61,7 +54,7 @@ Future<GhIssue?> fetchIssueOf(
   final (client, a) = await issuesClientOf(ref, ws);
   if (client == null) {
     if (context != null && context.mounted) {
-      _toast(context, a.reason ?? 'GitHub indisponível.');
+      _toast(context, a.reason ?? '${a.hostLabel} indisponível.');
     }
     return null;
   }

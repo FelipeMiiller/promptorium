@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lista de Specs com o estado da issue</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<dc-import name="Shell" active="specs" hint-size="1366px,768px"></dc-import>
+<main class="main">
+<div class="tabs"><button class="tab on">Specs</button><button class="tab">Ideias</button></div>
+<div class="body" style="grid-template-columns:1fr 330px">
+<section class="col" style="gap:10px">
+<div class="row" style="flex-wrap:wrap;gap:6px"><span class="sect" style="margin-right:4px">Issue</span>
+<button class="fchip on">Todas <span>9</span></button><button class="fchip">Aberta <span>2</span></button><button class="fchip">Em PR <span>1</span></button><button class="fchip">Concluída <span>3</span></button><button class="fchip">Cancelada <span>1</span></button><button class="fchip">Duplicada <span>1</span></button><button class="fchip">Sem issue <span>1</span></button><button class="fchip">Não criada <span>0</span></button></div>
+<div style="border:1px solid #252B35;border-radius:10px;overflow:hidden">
+<div class="lrow sect" style="background:#161B23;font-size:10.5px"><span>Spec</span><span>Título</span><span>Status</span><span>Issue</span></div>
+<div class="lrow"><span class="mono muted">SPEC-117</span><b>Tecla de raiz quadrada</b><span class="chip">rascunho</span><span><span class="ib open"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>#474 · aberta</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-116</span><b>Issue ao criar a spec</b><span class="chip amber">fazendo</span><span><span class="ib pr"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4"></path></svg>#473 · em PR #481</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-115</span><b>Crítica de abordagem</b><span class="chip teal">concluída</span><span><span class="ib merged"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="12" r="2"></circle><path d="M6 8v8M8 6c6 0 10 2 10 4"></path></svg>#463 · #471 mergeado</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-113</span><b>Instruções do projeto</b><span class="chip teal">concluída</span><span><span class="ib merged"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="12" r="2"></circle><path d="M6 8v8M8 6c6 0 10 2 10 4"></path></svg>#429 · #458 mergeado</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-111</span><b>Atalho de busca global</b><span class="chip teal">concluída</span><span><span class="ib done"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>#401 · concluída</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-108</span><b>Exportar para Notion</b><span class="chip">rascunho</span><span class="row" style="gap:6px"><span class="ib cancel"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M7 17L17 7"></path></svg>#388 · cancelada</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F2A541" stroke-width="2" role="img" aria-label="A issue foi cancelada"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18h.01"></path></svg></span></div>
+<div class="lrow"><span class="mono muted">SPEC-104</span><b>Tema alto contraste</b><span class="chip">rascunho</span><span><span class="ib dup"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>#371 · duplicada de #352</span></span></div>
+<div class="lrow"><span class="mono muted">SPEC-102</span><b>Ajuste do rodapé</b><span class="chip">rascunho</span><span class="row" style="gap:6px"><span class="muted sm">sem issue</span><button class="btn s">Criar issue</button></span></div>
+</div>
+<div class="warn row" style="gap:10px"><span style="flex:1"><b>SPEC-108 · A issue #388 foi cancelada</b> (fechada como não planejada por você em 02/12). A spec continua em rascunho.</span><button class="btn s">Arquivar a spec</button><button class="btn s">Manter</button></div>
+</section>
+<aside class="col bl" style="gap:10px">
+<span class="sect">Os estados do selo</span>
+<div class="row"><span class="ib open">● aberta</span><span class="hint">ou reaberta</span></div>
+<div class="row"><span class="ib pr">em PR #481</span><span class="hint">PR/MR aberto com Closes #N</span></div>
+<div class="row"><span class="ib merged">#471 mergeado</span><span class="hint">fechada pelo merge</span></div>
+<div class="row"><span class="ib done">✓ concluída</span><span class="hint">fechada sem PR</span></div>
+<div class="row"><span class="ib cancel">cancelada</span><span class="hint">não planejada</span></div>
+<div class="row"><span class="ib dup">duplicada de #352</span></div>
+<div class="row"><span class="ib fail">não criada</span><span class="hint">Tentar de novo</span></div>
+<div class="card" style="gap:5px;margin-top:4px"><b class="sm">GitHub</b><span class="hint">Motivo do fechamento (concluída, não planejada, duplicada) e o PR que fechou, na mesma consulta de hoje.</span></div>
+<div class="card" style="gap:5px"><b class="sm">GitLab</b><span class="hint">O MR que fechou vem do <span class="mono">closed_by</span>. Sem motivo nativo: cancelada pela label <span class="mono">wontfix</span> ou <span class="mono">cancelada</span>.</span></div>
+<span class="hint" style="margin-top:auto">A dica do selo diz a data e quem fechou. Nada se move sozinho: o app só avisa quando a spec e a issue não combinam.</span>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

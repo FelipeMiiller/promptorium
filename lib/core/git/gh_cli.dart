@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
+import 'issue_host.dart' show IssueHostException;
 
 /// Runs a short command in a folder (same shape as the Review's
 /// `CommandRunner`, so a fake of one serves the other). Injected so tests
@@ -31,12 +32,21 @@ Future<ProcessResult> _defaultCli(
 final cliRunnerProvider = Provider<CliRunner>((ref) => _defaultCli);
 
 /// A `gh` command that failed (non-zero exit, `gh` missing, bad JSON).
-class GhException implements Exception {
-  const GhException(this.message, {this.arguments = const [], this.stderr});
+class GhException implements IssueHostException {
+  const GhException(
+    this.message, {
+    this.arguments = const [],
+    this.stderr,
+    this.cliMissing = false,
+  });
 
+  @override
   final String message;
   final List<String> arguments;
   final String? stderr;
+
+  @override
+  final bool cliMissing;
 
   @override
   String toString() {
@@ -280,6 +290,7 @@ class GhCli {
         'gh não encontrado',
         arguments: args,
         stderr: e.message,
+        cliMissing: true,
       );
     }
   }
@@ -293,6 +304,16 @@ class GhCli {
     final r = await _raw(args);
     if (r.exitCode != 0) {
       final err = '${r.stderr}'.trim();
+      // 127: the shell did not find the command (a wrapper of `gh` that
+      // lost it, SPEC-116 R3).
+      if (r.exitCode == 127) {
+        throw GhException(
+          'gh não encontrado',
+          arguments: args,
+          stderr: err,
+          cliMissing: true,
+        );
+      }
       throw GhException(
         'gh ${args.take(2).join(' ')} falhou',
         arguments: args,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/git/gh_cli.dart';
 import '../../../core/git/gh_issues.dart';
+import '../../../core/git/issue_host.dart' show IssueHostClient;
 import '../../../data/providers.dart';
 import '../../../ui/shell/navigation.dart';
 import '../../../ui/theme/tokens.dart';
@@ -96,7 +97,7 @@ class IssueImportDialog extends ConsumerStatefulWidget {
 class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
   final _search = TextEditingController();
   Timer? _debounce;
-  GhIssues? _client;
+  IssueHostClient? _client;
   IssueStateFilter _state = IssueStateFilter.open;
   final _labels = <String>[];
   String? _milestone;
@@ -138,12 +139,8 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
   }
 
   Future<void> _start() async {
-    final a = await ref.read(issueAvailabilityProvider(_root).future);
-    if (!mounted || !a.available || a.repo == null) return;
-    final client = GhIssues(
-      ref.read(ghCliFactoryProvider)(_root),
-      repo: a.repo!,
-    );
+    final (client, _) = await issueClientOfWidget(ref, widget.workspace);
+    if (!mounted || client == null) return;
     setState(() => _client = client);
     unawaited(_reload());
     // The options of the filters come from the repository.
@@ -282,7 +279,7 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
                 const Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Conferindo o GitHub…',
+                    'Conferindo a hospedagem…',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 )
@@ -315,8 +312,9 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${a?.repo ?? widget.workspace.name} no GitHub · cada issue '
-                'marcada vira uma spec em rascunho na Bandeja',
+                '${a?.repo ?? widget.workspace.name} no '
+                '${a?.hostLabel ?? 'GitHub'} · cada issue marcada vira uma '
+                'spec em rascunho na Bandeja',
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.textSecondary,
@@ -350,7 +348,6 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
               switch (a.problem) {
                 IssueProblem.ghLoggedOut => Icons.lock_outline,
                 IssueProblem.issuesDisabled => Icons.block,
-                IssueProblem.gitlab ||
                 IssueProblem.otherHost => Icons.info_outline,
                 _ => Icons.warning_amber_rounded,
               },
@@ -409,29 +406,26 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
                 key: const ValueKey('issue-import-copy'),
                 label: 'Copiar comando',
                 height: 34,
-                onTap: () => Clipboard.setData(
-                  const ClipboardData(text: 'gh auth login'),
-                ),
+                onTap: () =>
+                    Clipboard.setData(ClipboardData(text: a.loginCommand)),
               ),
               const SizedBox(width: 8),
             ],
-            if (a.problem == IssueProblem.issuesDisabled && a.repo != null) ...[
+            if (a.problem == IssueProblem.issuesDisabled &&
+                a.settingsUrl != null) ...[
               SmallButton(
                 key: const ValueKey('issue-import-repo'),
                 label: 'Abrir o repositório',
                 height: 34,
                 onTap: () => unawaited(
                   ref
-                      .read(cliRunnerProvider)('xdg-open', [
-                        'https://github.com/${a.repo}/settings',
-                      ])
+                      .read(cliRunnerProvider)('xdg-open', [a.settingsUrl!])
                       .then((_) {}, onError: (Object _) {}),
                 ),
               ),
               const SizedBox(width: 8),
             ],
-            if (a.problem == IssueProblem.gitlab ||
-                a.problem == IssueProblem.otherHost)
+            if (a.problem == IssueProblem.otherHost)
               AmberButton(
                 key: const ValueKey('issue-import-ok'),
                 label: 'Entendi',
@@ -688,7 +682,7 @@ class _IssueImportDialogState extends ConsumerState<IssueImportDialog> {
             const Expanded(
               child: Text(
                 'Entram como rascunho na Bandeja, com issue: N no '
-                'frontmatter. Nada muda no GitHub.',
+                'frontmatter. Nada muda na hospedagem.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),

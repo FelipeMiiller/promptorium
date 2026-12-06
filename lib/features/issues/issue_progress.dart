@@ -90,12 +90,12 @@ class IssueProgressPublisher {
     }
 
     try {
-      final (client, a) = await githubIssuesOf(_ref, ws);
+      final (client, a) = await issueClientOf(_ref, ws);
       if (client == null) {
-        return await fail(a.reason ?? 'GitHub indisponível');
+        return await fail(a.reason ?? '${a.hostLabel} indisponível');
       }
       // Never on a closed issue.
-      final state = (await client.states([n])).firstOrNull;
+      final state = (await client.statuses([n])).firstOrNull;
       if (state == null || !state.found) {
         return await fail('a issue #$n não foi encontrada');
       }

@@ -56,7 +56,9 @@ import 'widgets/spec_action_banner.dart';
 import '../issues/issue_availability.dart';
 import '../issues/widgets/create_issue_dialog.dart';
 import '../issues/issue_actions.dart' show specIssueActions;
-import '../issues/widgets/issue_badge.dart';
+import '../issues/issue_new_spec.dart' show issueCreationProvider;
+import '../issues/widgets/issue_creation_status.dart';
+import '../issues/widgets/spec_issue_strip.dart';
 import 'widgets/spec_decisions_view.dart';
 import 'widgets/spec_header.dart';
 import 'widgets/spec_questions_panel.dart';
@@ -2163,9 +2165,16 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                   lockLabel: held ? action!.kind.lockLabel : planLock?.reason,
                   statusLabel: planLock?.chip,
                   agentCreated: spec?.agentSession != null,
+                  // SPEC-116 R11, R20, R21.
                   issueBadge: spec?.issueNumber == null
                       ? null
-                      : IssueBadge(spec: spec!),
+                      : SpecIssueStrip(spec: spec!),
+                  issueStatus: spec == null
+                      ? null
+                      : IssueCreationStatus(spec: spec),
+                  issueNotice: spec?.issueNumber == null
+                      ? null
+                      : SpecIssueNotice(spec: spec!),
                   planned:
                       spec != null &&
                       specIsPlanned(
@@ -2200,7 +2209,12 @@ class _SpecsScreenState extends ConsumerState<SpecsScreen> {
                           onCreateIssue:
                               spec.issueNumber == null &&
                                   spec.kind == SpecKind.spec &&
-                                  issues?.available == true
+                                  issues?.available == true &&
+                                  // SPEC-116 R17: one creation at a time.
+                                  !(ref
+                                          .watch(issueCreationProvider)[spec.id]
+                                          ?.creating ??
+                                      false)
                               ? () => showCreateIssueDialog(context, ref, spec)
                               : null,
                           createIssueReason:
