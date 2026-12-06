@@ -99,6 +99,40 @@ class PrototypeThumbnails {
     return await File(png).exists() ? png : null;
   }
 
+  /// Screenshot of [html] written to [png] (SPEC-116 R10: the issue screens
+  /// in `docs/mockups/spec-NNN/telas/`). CSS and images relative to the
+  /// HTML load because the page opens as `file://`. Null when there is no
+  /// browser; false when it failed.
+  Future<bool?> renderTo(
+    String html,
+    String png, {
+    ThumbSize size = thumbnailSize,
+  }) async {
+    if (!await File(html).exists()) return false;
+    final browser = await findBrowser();
+    if (browser == null) return null;
+    await File(png).parent.create(recursive: true);
+    final out = File(png);
+    if (await out.exists()) await out.delete();
+    await Directory(cacheDir).create(recursive: true);
+    try {
+      final r = await run(
+        browser,
+        headlessArgs(
+          html: html,
+          png: png,
+          profileDir: '$cacheDir/profile',
+          size: size,
+        ),
+      ).timeout(const Duration(seconds: 60));
+      if (r.exitCode != 0) debugPrint('headless ${r.exitCode}: ${r.stderr}');
+    } catch (e) {
+      debugPrint('headless: $e');
+      return false;
+    }
+    return out.exists();
+  }
+
   /// PNG of [html] (generated when missing). Null when there is no browser
   /// or it failed.
   Future<String?> thumbnail(
