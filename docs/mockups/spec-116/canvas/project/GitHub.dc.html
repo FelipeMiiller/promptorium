@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>A issue criada no GitHub</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<div class="page">
+<div class="hostbar"><span class="chip">GitHub</span><span class="mono muted">dono/calculadora</span><span class="muted">›</span><span>Issues</span><span class="muted sm end">o que o app gera · esboço, não a tela do site</span></div>
+<div style="padding:18px 28px;display:flex;flex-direction:column;gap:12px">
+<div class="row" style="gap:10px"><b style="font-size:22px">SPEC-117 · Tecla de raiz quadrada</b><span class="muted" style="font-size:22px">#474</span></div>
+<div class="row" style="gap:10px"><span class="pill open">Aberta</span><span class="muted sm">aberta pelo Promptorium em nome de <b style="color:#E7E9EE">você</b> · há 3 min</span></div>
+<div style="display:grid;grid-template-columns:1fr 260px;gap:24px">
+<article class="card md" style="padding:14px 18px;gap:7px">
+<p>A calculadora ganha a tecla √. Ela calcula a raiz do número no visor; com número negativo, mostra "Erro" sem travar a conta seguinte.</p>
+<p><b>Arquivo:</b> <a href="#">docs/specs/SPEC-117-tecla-de-raiz-quadrada.md</a> <span class="muted sm">(branch spec/117-…)</span><br><b>Canvas:</b> <a href="#">Claude Design · SPEC-117</a></p>
+<h3>Requisitos</h3>
+<ul><li><b>Teclado (R1–R2):</b> tecla √ ao lado do %; negativo mostra "Erro".</li><li><b>Histórico (R3):</b> a linha mostra "√9 = 3".</li></ul>
+<h3>Decisões</h3>
+<ul><li>P1 · Raiz de negativo: "Erro", sem números complexos.</li></ul>
+<h3>Tarefas</h3>
+<ul><li>T1 · Tecla e cálculo · T2 · Histórico · T3 · Ponta a ponta</li></ul>
+<h3>Telas</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div style="display:flex;flex-direction:column;gap:4px"><b class="sm">1 · Teclado com a √</b><div class="shot">teclado.png · SHA a1b2c3d</div></div>
+<div style="display:flex;flex-direction:column;gap:4px"><b class="sm">2 · Erro no visor <a class="sm" href="#">ver o HTML</a></b><div class="shot">telas/erro.png · do erro.html</div></div>
+</div>
+</article>
+<aside class="side2">
+<div style="display:flex;flex-direction:column;gap:6px"><b>Labels</b><div class="row" style="gap:6px"><span class="lab enh">enhancement</span><span class="lab spec">spec</span></div></div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #252B35;padding-top:12px"><b>Milestone</b><span class="mono" style="color:#E7E9EE">0.4.0</span><span class="bar"><i style="width:0%"></i></span><span>criado agora pelo app</span></div>
+<div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid #252B35;padding-top:12px"><b>Desenvolvimento</b><span>PR da spec para a main com <span class="mono">Closes #474</span> fecha esta issue</span></div>
+<div class="card" style="gap:6px"><b class="sm">Escondido no corpo</b><span class="mono sm" style="color:#C9CED8">&lt;!-- promptorium:spec SPEC-117 sha=9f2c… --&gt;</span><span class="hint">Religa a issue se o <span class="mono">issue:</span> não foi gravado e mostra se alguém editou o corpo à mão.</span></div>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

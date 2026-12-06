@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Comentários de spec e telas atualizadas</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="issue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app">
+<div class="page">
+<div class="hostbar"><span class="chip">GitHub</span><span class="mono muted">dono/calculadora</span><span class="muted">›</span><span>#474 · SPEC-117 · Tecla de raiz quadrada</span><span class="muted sm end">linha do tempo da issue · esboço</span></div>
+<div style="padding:18px 28px;display:grid;grid-template-columns:1fr 340px;gap:28px">
+<section style="display:flex;flex-direction:column;gap:12px">
+
+<div class="cmt"><header><span class="av"></span><b style="color:#E7E9EE">Promptorium</b><span>comentou · seg 10:14</span><span class="chip teal end">telas</span></header>
+<div class="md"><p><b>Telas atualizadas: 2 novas.</b></p><ul><li>3 · Histórico com a raiz <span class="muted">(historico.html, renderizado)</span></li><li>4 · Tecla no tema claro <span class="muted">(tema-claro.png)</span></li></ul><p class="muted sm">Só a seção Telas foi trocada. Commit <span class="mono">7d41e0a</span>, enviado por outra sessão (Codex).</p></div></div>
+
+<div class="cmt"><header><span class="av"></span><b style="color:#E7E9EE">Promptorium</b><span>comentou · ter 16:40</span><span class="chip amber end">spec</span></header>
+<div class="md"><p><b>Spec atualizada: R2 mudou, R4 entrou.</b></p><ul><li>R2 · negativo agora mostra "Entrada inválida"</li><li>R4 · atalho de teclado <span class="mono">Shift+R</span></li></ul><p class="muted sm">Corpo trocado pelo app (<span class="mono">atualizar-corpo: true</span>).</p></div></div>
+
+<div class="cmt"><header><span class="av"></span><b style="color:#E7E9EE">Promptorium</b><span>comentou · qua 09:05</span><span class="chip lilac end">editada à mão</span></header>
+<div class="md"><p><b>A spec mudou; o corpo da issue foi editado à mão, então não foi trocado.</b></p><p>Mudanças: R3 mudou, R5 entrou. <a href="#">Ver a spec</a></p></div></div>
+
+<div class="row sm muted" style="gap:8px;padding:4px 2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C79BF2" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="12" r="2"></circle><path d="M6 8v8M8 6h4a4 4 0 0 1 4 4v0"></path></svg>PR #480 mergeado na main · issue fechada por <span class="mono">Closes #474</span> · links do Arquivo e das telas trocados para a <span class="mono">main</span></div>
+</section>
+<aside class="side2">
+<b>Quando o app mexe na issue</b>
+<div class="card" style="gap:5px"><b class="sm teal">Telas que chegam depois</b><span class="hint">Arquivo novo ou trocado em <span class="mono">docs/mockups/spec-117/</span> num commit no remote, de qualquer agente ou pessoa. Troca só a seção Telas, sempre, mesmo com o corpo editado.</span></div>
+<div class="card" style="gap:5px"><b class="sm amber">Spec atualizada</b><span class="hint">Com <span class="mono">atualizar-corpo</span> ligado, refaz o corpo e comenta os IDs que mudaram. Texto fora dos requisitos não comenta.</span></div>
+<div class="card" style="gap:5px"><b class="sm lilac">Corpo editado à mão</b><span class="hint">O marcador oculto não bate: o app não sobrescreve, só comenta o resumo.</span></div>
+<div class="card" style="gap:5px"><b class="sm">Sem excesso</b><span class="hint">Espera 2 min sem mudanças; no máximo uma vez por minuto por spec.</span></div>
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

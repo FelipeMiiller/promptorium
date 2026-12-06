@@ -145,6 +145,38 @@ Nenhuma.
 - **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas`, `atualizar-corpo` e `labels-cancelada`; a seção Issues da Configuração do projeto mostra os campos.
 - **Mock:** [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1) (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, os comentários "Spec atualizada" e "Telas atualizadas", e a lista de Specs com o filtro Issue e os estados no selo. Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
 
+## Telas
+
+Do [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1), validado em 05/12. Cópia dos arquivos em `docs/mockups/spec-116/canvas/`.
+
+**1 · Nova spec · caixa da issue (perguntar e automático)** (R4, R5)
+
+![1 · Nova spec · caixa da issue (perguntar e automático)](../mockups/spec-116/1-nova-spec.png)
+
+**2 · Cabeçalho da spec · criando, criada, falhou** (R6, R11, R17)
+
+![2 · Cabeçalho da spec · criando, criada, falhou](../mockups/spec-116/2-cabecalho-da-spec.png)
+
+**3 · Configuração › Issues** (R4, R8, R9, R10, R11)
+
+![3 · Configuração › Issues](../mockups/spec-116/3-configuracao-issues.png)
+
+**4 · A issue no GitHub** (R7–R10, R17)
+
+![4 · A issue no GitHub](../mockups/spec-116/4-issue-no-github.png)
+
+**5 · A issue no GitLab** (R1, R2, R7–R10)
+
+![5 · A issue no GitLab](../mockups/spec-116/5-issue-no-gitlab.png)
+
+**6 · Spec atualizada e telas que chegam depois** (R11–R15)
+
+![6 · Spec atualizada e telas que chegam depois](../mockups/spec-116/6-spec-e-telas-atualizadas.png)
+
+**7 · Lista de Specs · filtro e estado da issue** (R18–R21)
+
+![7 · Lista de Specs · filtro e estado da issue](../mockups/spec-116/7-lista-estado-da-issue.png)
+
 ## Tarefas
 
 - T1 · **Cliente GitLab e interface** (R1–R3): `IssueHostClient`, `GitlabIssues` pelo `glab`, diagnóstico sem o caso "GitLab ainda não", import, estado, `Closes #N` no MR e comentário. Verificar: testes dos dois clientes com `run` falso e da disponibilidade.
