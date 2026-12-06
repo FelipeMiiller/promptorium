@@ -187,14 +187,84 @@ Do [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1),
 
 ## Critérios de aceite
 
-- [ ] Em `perguntar`, a Nova spec mostra a caixa marcada; criar a spec cria a issue e grava `issue: N`.
-- [ ] Em `automatico`, a issue é criada sem pergunta; em `desligado`, nada muda.
-- [ ] Num repositório GitLab, criar, importar e o estado (inclusive fechada por MR) funcionam como no GitHub; o `Closes #N` no MR criado pelo app espera o DT-55.
-- [ ] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
-- [ ] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
-- [ ] Telas commitadas depois da issue criada, por qualquer agente, entram na seção `## Telas` sem tocar no resto do corpo.
+- [x] Em `perguntar`, a Nova spec mostra a caixa marcada; criar a spec cria a issue e grava `issue: N`.
+- [x] Em `automatico`, a issue é criada sem pergunta; em `desligado`, nada muda.
+- [x] Num repositório GitLab, criar, importar e o estado (inclusive fechada por MR) funcionam como no GitHub; o `Closes #N` no MR criado pelo app espera o DT-55.
+- [x] A issue sai no formato do projeto (resumo, Arquivo, Requisitos por grupo, Decisões, Tarefas, Telas), no milestone da versão (criado se faltava) e com as labels do projeto.
+- [x] Telas em PNG e em HTML (do Protótipo e de outra ferramenta, com CSS relativo) aparecem como imagens fixadas no SHA; o HTML tem o link "ver o HTML".
+- [x] Telas commitadas depois da issue criada, por qualquer agente, entram na seção `## Telas` sem tocar no resto do corpo.
 - [ ] Nenhuma issue é criada sem spec; uma spec nunca ganha duas issues, nem com duas criações ao mesmo tempo ou depois de uma falha ao gravar o `issue:`.
 - [ ] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
-- [ ] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
-- [ ] O selo e o filtro da lista distinguem aberta, em PR, concluída por merge, concluída, cancelada e duplicada, no GitHub e no GitLab; uma issue cancelada mostra o aviso na spec, sem mover nada.
-- [ ] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
+- [x] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
+- [x] O selo e o filtro da lista distinguem aberta, em PR, concluída por merge, concluída, cancelada e duplicada, no GitHub e no GitLab; uma issue cancelada mostra o aviso na spec, sem mover nada.
+- [x] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
+
+## Ponta a ponta
+
+Teste do T5 em 05/12 com o app compilado (release, cópia do bundle, `XDG_DATA_HOME` isolado), pilotado com xdotool. Os repositórios foram `mayroncachina/promptorium-e2e` no GitHub (`gh`) e no GitLab (`glab` 1.36). Para simular falha, um `gh`/`glab` falso no `PATH` falhava enquanto existisse um arquivo de controle.
+
+| Cenário | GitHub | GitLab |
+|---|---|---|
+| 1 · Configuração › Issues: selo da hospedagem, modos, milestone, labels por tipo | passou | passou depois do fix do `glab auth status` |
+| 2 · Nova spec em `perguntar`: caixa marcada, "Criando a issue…", `issue: N`, título, labels, milestone criado, corpo R7 | passou | passou |
+| 3 · `automatico` (resumo no rodapé, sem caixa) e `desligado` (nada) | passou | não repetido (mesma tela) |
+| 4 · Falha e "Tentar de novo": aviso com o erro da CLI, retry cria uma issue só | passou depois do fix | passou |
+| 5 · Telas: PNG e HTML com CSS relativo renderizado a 1440×900, URLs fixadas no SHA, "ver o HTML", telas que chegam depois | passou depois dos fixes | passou (`-/raw/<sha>/`) |
+| 6 · Estados no selo, filtro "Issue" e aviso de cancelada | aberta, em PR, mergeado, concluída, cancelada, duplicada: passou | cancelada por `wontfix`, `!2 mergeado` (MR com `Closes #2`), concluída, duplicada (`/duplicate #2`), `em MR !1`: passou |
+| 7 · Importar issues para a Bandeja | não repetido (SPEC-074) | passou; a issue já ligada aparece como "já importada" |
+| 8 · `atualizar-corpo`: debounce de 2 min, comentário "Spec atualizada: R2 mudou, R4 entrou", corpo editado à mão não trocado ("…editado à mão, então não foi trocado") | passou (#9) | não repetido (mesmo código) |
+
+### Bugs achados e corrigidos
+
+- `8fe9b948`: o aviso de falha mostrava só "gh issue create falhou". Agora mostra também o que a CLI disse (ex.: `error connecting to api.github.com`).
+- `64f4fbf0`: uma tela HTML commitada depois da issue entrava só como link. Agora a sincronização renderiza, commita o PNG e troca a seção `## Telas` (R12).
+- `74544e58`: um HTML que já estava como link não virava imagem depois de renderizado. Agora entra como "1 trocada".
+- `50faf111`: logo depois de criar a issue, o cabeçalho oferecia "Atualizar a issue" e agendava uma atualização sem motivo. O salvamento que grava `issue: N` passou a ser a base.
+- `1c3cec6a` e `b28ecacf`: o selo dividia a linha com o código e cortava o estado ("#4 · duplicada d…"). Ganhou linha própria na lista de Specs e na Bandeja.
+- `e8862e81`: o requisito vazio do modelo em branco saía como "- **R1:** ." na issue. Agora não entra.
+- `398be6b6`: com OAuth, o `glab` 1.36 responde "Invalid token" no `auth status` mesmo logado, e o app dizia "glab não está logado". Agora o app confere com `glab api user`.
+- `fe4be672`: o commit das telas levava o HTML e o PNG, mas não o CSS que o HTML carrega. O "ver o HTML" abria sem estilo. CSS, scripts e imagens relativos agora vão junto.
+- `cb861339`: no GitLab, o grupo de importadas na Bandeja dizia "Das issues do GitHub". A correção foi verificada por teste, não no app.
+
+### Telas
+
+- GitHub:
+  - [Configuração › Issues](../mockups/spec-116/e2e/e01-config-issues-github.png)
+  - [caixa marcada](../mockups/spec-116/e2e/e02-criar-em-branco-caixa-marcada.png)
+  - [criando](../mockups/spec-116/e2e/e03-cabecalho-criando-a-issue.png)
+  - [criada](../mockups/spec-116/e2e/e04-issue-criada-selo-e-filtro.png)
+  - [falhou](../mockups/spec-116/e2e/e05-falhou-tentar-de-novo.png)
+  - [tentar de novo](../mockups/spec-116/e2e/e06-tentar-de-novo-cria-uma-issue.png)
+  - [selo cortado (antes)](../mockups/spec-116/e2e/e08-antes-selo-cortado-na-lista.png)
+  - [estados e aviso](../mockups/spec-116/e2e/e09-selos-dos-estados-e-aviso-cancelada.png)
+  - [filtro](../mockups/spec-116/e2e/e10-filtro-concluida.png)
+  - [HTML com CSS](../mockups/spec-116/e2e/e11-html-com-css-renderizado.png)
+  - [automático](../mockups/spec-116/e2e/e12-nova-spec-automatico-resumo.png)
+  - [desligado](../mockups/spec-116/e2e/e13-desligado-sem-caixa.png)
+  - [sem gh](../mockups/spec-116/e2e/e14-sem-gh-aviso.png)
+- GitLab:
+  - [Configuração](../mockups/spec-116/e2e/e15-config-issues-gitlab.png)
+  - [criada](../mockups/spec-116/e2e/e16-gitlab-issue-criada.png)
+  - [falhou](../mockups/spec-116/e2e/e17-gitlab-falhou.png)
+  - [estados](../mockups/spec-116/e2e/e18-gitlab-estados-no-selo.png)
+  - [importar](../mockups/spec-116/e2e/e19-gitlab-importar-issues.png)
+  - [HTML e CSS no commit](../mockups/spec-116/e2e/e20-gitlab-html-com-css-no-commit.png)
+  - [Bandeja](../mockups/spec-116/e2e/e21-bandeja-selos-inteiros.png)
+
+### Fica em aberto
+
+- Os critérios "uma spec nunca ganha duas issues" e "depois do merge os links apontam para a branch padrão" ficam sem marcar:
+  - O retry depois de falha passou e não duplicou. As criações simultâneas só têm cobertura nos testes do T2/T4.
+  - O repositório de teste trabalhou direto na `main`, então a troca de links depois do merge não foi exercida no app. Ela tem testes do T4.
+- O arquivo da spec não é commitado na criação. O link `Arquivo:` dá 404 até a spec ser enviada.
+- O "Criar issue" manual (SPEC-074) não preenche milestone nem labels.
+- O rascunho do planner não tem `versao:`, então o resumo do rodapé não mostra o milestone.
+- A simulação de "sem gh" (código 127) mostrou "não deu para falar com o GitHub" em vez de "não está instalado". Num `PATH` sem `gh` o diagnóstico é outro, e esse caso não foi testado.
+- Textos que não seguem a configuração:
+  - O diálogo em branco diz "specs/SPEC-NNN" mesmo com a pasta configurada em `docs/specs/`.
+  - A opção de `Closes #N` diz "PR" também no GitLab.
+- Não testados:
+  - O aviso "Fechar #N" (R21) pede um dia de espera.
+  - O `Closes #N` no MR criado pelo app espera o DT-55.
+  - As `labels-cancelada` não têm edição na tela, só no `config.yml`.
+
