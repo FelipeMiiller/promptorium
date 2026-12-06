@@ -186,15 +186,16 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
       final branch = widget.branch;
       // R7 (T6): the spec file on the remote first, so `Arquivo:` opens;
       // until it is there the path stays plain and the sync links it.
+      final specGit = branch == null
+          ? null
+          : GitIssueScreensGit(
+              ref.read(gitServiceFactoryProvider)(ws.path),
+              branch: branch,
+              remote: a.remote ?? 'origin',
+              trailer: 'Promptorium-Agente: app · ${spec.code} R7',
+            );
       final linked = await publishSpecFileForIssue(
-        git: branch == null
-            ? null
-            : GitIssueScreensGit(
-                ref.read(gitServiceFactoryProvider)(ws.path),
-                branch: branch,
-                remote: a.remote ?? 'origin',
-                trailer: 'Promptorium-Agente: app · ${spec.code} R7',
-              ),
+        git: specGit,
         specPath: spec.path,
         specId: spec.code,
         config: config.issues,
@@ -225,6 +226,16 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
           milestone: _milestone,
         ),
         assignee: _assignee,
+      );
+      // R7 (T6): the `issue: N` line goes to the remote too.
+      await commitSpecIssueLine(
+        git: specGit,
+        specPath: spec.path,
+        specId: spec.code,
+        number: n,
+        config: config.issues,
+        branch: branch,
+        defaultBranch: a.defaultBranch,
       );
       // R14: the baseline of the first "Spec atualizada", as the Nova spec.
       try {

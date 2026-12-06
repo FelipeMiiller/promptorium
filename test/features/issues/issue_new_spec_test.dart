@@ -284,6 +284,48 @@ void main() {
       );
     });
 
+    test('the issue: N line is committed after the issue, only when the '
+        'spec file was', () async {
+      final git = _FakeScreensGit();
+      await commitSpecIssueLine(
+        git: git,
+        specPath: 'specs/SPEC-117-raiz.md',
+        specId: 'SPEC-117',
+        number: 42,
+        config: config,
+        branch: 'spec/117-raiz',
+        defaultBranch: 'main',
+      );
+      expect(git.commits.single.$1, ['specs/SPEC-117-raiz.md']);
+      expect(git.commits.single.$2, 'docs(spec): SPEC-117 liga a issue #42');
+      for (final (c, branch) in [
+        (config, 'main'),
+        (config.copyWith(commitScreens: false), 'spec/117-raiz'),
+      ]) {
+        final none = _FakeScreensGit();
+        await commitSpecIssueLine(
+          git: none,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          number: 42,
+          config: c,
+          branch: branch,
+          defaultBranch: 'main',
+        );
+        expect(none.commits, isEmpty, reason: branch);
+      }
+      final failing = _FakeScreensGit()..pushError = true;
+      await commitSpecIssueLine(
+        git: failing,
+        specPath: 'specs/SPEC-117-raiz.md',
+        specId: 'SPEC-117',
+        number: 42,
+        config: config,
+        branch: 'spec/117-raiz',
+        defaultBranch: 'main',
+      );
+    });
+
     test('linkIssueSpecFile swaps only the plain line of that path', () {
       const plain = 'Resumo.\n\nArquivo: `specs/SPEC-117-raiz.md`  \nCanvas: x';
       final linked = linkIssueSpecFile(
