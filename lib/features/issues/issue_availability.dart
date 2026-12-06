@@ -337,7 +337,14 @@ Future<IssueAvailability> _gitlabAvailability({
   required String hostname,
 }) async {
   final repo = gitlabProjectOf(url);
-  final a = await GitlabHost(runner).availability(root, hostname);
+  var a = await GitlabHost(runner).availability(root, hostname);
+  // `glab auth status` of glab 1.36 says "Invalid token provided" for an
+  // OAuth login whose token the API still takes: the API has the last word.
+  if (!a.available &&
+      a.problem == HostProblem.authentication &&
+      await _glabApiAnswers(runner, root, hostname)) {
+    a = const HostAvailability(false, problem: HostProblem.unsupported);
+  }
   // The Review answers "unsupported" for a logged-in glab (its MRs are
   // DT-55): the issues work.
   if (!a.available && a.problem != HostProblem.unsupported) {
@@ -407,6 +414,20 @@ Future<IssueAvailability> _gitlabAvailability({
       host: IssueHostKind.gitlab,
       hostname: hostname,
     );
+  }
+}
+
+/// Whether `glab api user` answers on [hostname] (the login works).
+Future<bool> _glabApiAnswers(
+  CliRunner runner,
+  String root,
+  String hostname,
+) async {
+  try {
+    await GlabCli(runner, cwd: root, hostname: hostname).api('user');
+    return true;
+  } on GlabException {
+    return false;
   }
 }
 

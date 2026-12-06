@@ -367,6 +367,14 @@ void main() {
       expect(a.settingsUrl, 'https://gitlab.com/ana/lojas/loja-da-ana/edit');
     });
 
+    test('glab 1.36 says "Invalid token provided" but the API answers: '
+        'the issues work', () async {
+      await remote('https://gitlab.com/ana/lojas/loja-da-ana.git');
+      final a = await check(FakeGlab()..staleAuthStatus = true);
+      expect(a.available, isTrue);
+      expect(a.account, 'ana');
+    });
+
     test('gitlabProjectOf keeps the subgroups', () {
       expect(gitlabProjectOf('git@gitlab.com:a/b/c.git'), 'a/b/c');
       expect(gitlabProjectOf('https://gitlab.com/a/b'), 'a/b');
