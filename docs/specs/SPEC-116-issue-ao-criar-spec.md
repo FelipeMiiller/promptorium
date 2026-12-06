@@ -53,16 +53,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho 
   - `Arquivo:` com o link do arquivo da spec no repositório (na branch da spec enquanto ela não chegou à branch padrão; depois, na branch padrão, R13);
   - `Canvas:` com o link do canvas do Claude Design, quando a spec o cita (o "Mock" da seção `## Design`);
   - `## Requisitos`, com os grupos `###` da spec e a faixa de IDs de cada um (ex.: "**Gates (R11–R16):** …"), em vez de um checklist item por item;
-  - `### Uma spec, uma issue
-
-- R16 · **A issue sempre nasce de uma spec.** O app só cria issue a partir de uma spec, e cada spec tem no máximo uma issue. Não há "Criar issue" solto, nem issue por tarefa (T1…Tn), nem por etapa: as filhas de uma spec pai usam a issue da pai, e os PRs filhos não levam `Closes` (já é assim no projeto). Uma issue que existe sem spec só entra no app por "Importar issues" (SPEC-074), que cria a spec dela; a ligação continua 1-1.
-- R17 · **A ligação não quebra.**
-  - "Criar issue" e a criação automática conferem de novo, logo antes de criar, se a spec ainda não tem `issue:`; duas criações ao mesmo tempo para a mesma spec não abrem duas issues (exclusivo, como a SPEC-074 R4).
-  - Se a criação deu certo na hospedagem mas o `issue: N` não pôde ser gravado (arquivo sumiu, conflito), o app não cria outra na próxima tentativa: procura a issue pelo marcador oculto `promptorium:spec SPEC-NNN` no corpo e liga a que já existe.
-  - Duas specs com o mesmo `issue: N` (ex.: uma spec copiada) viram aviso de estrutura nas duas, com "Desligar desta spec"; a sincronização (R11–R15) não roda para nenhuma das duas até resolver.
-  - O app nunca troca o `issue:` de uma spec sozinho.
-
-## Decisões` com as decididas em uma linha cada, e `## Perguntas em aberto` quando houver;
+  - `## Decisões` com as decididas em uma linha cada, e `## Perguntas em aberto` quando houver;
   - `## Tarefas` com T1…Tn em uma linha cada;
   - `## Telas` (R10).
 
@@ -85,6 +76,37 @@ As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho 
 - R14 · **Resumo das mudanças.** Cada atualização deixa um comentário curto com os requisitos novos, alterados e removidos, por ID, e as telas novas ou trocadas (ex.: "Spec atualizada: R3 e R5 mudaram, R7 entrou; 2 telas novas"). Mudanças só de texto fora dos requisitos não comentam.
 - R15 · **Sem excesso.** A atualização espera 2 minutos sem novas mudanças antes de rodar (salvamentos seguidos viram uma atualização só) e nunca roda mais de uma vez por minuto por spec.
 
+### Uma spec, uma issue
+
+- R16 · **A issue sempre nasce de uma spec.** O app só cria issue a partir de uma spec, e cada spec tem no máximo uma issue. Não há "Criar issue" solto, nem issue por tarefa (T1…Tn), nem por etapa: as filhas de uma spec pai usam a issue da pai, e os PRs filhos não levam `Closes` (já é assim no projeto). Uma issue que existe sem spec só entra no app por "Importar issues" (SPEC-074), que cria a spec dela; a ligação continua 1-1.
+- R17 · **A ligação não quebra.**
+  - "Criar issue" e a criação automática conferem de novo, logo antes de criar, se a spec ainda não tem `issue:`; duas criações ao mesmo tempo para a mesma spec não abrem duas issues (exclusivo, como a SPEC-074 R4).
+  - Se a criação deu certo na hospedagem mas o `issue: N` não pôde ser gravado (arquivo sumiu, conflito), o app não cria outra na próxima tentativa: procura a issue pelo marcador oculto `promptorium:spec SPEC-NNN` no corpo e liga a que já existe.
+  - Duas specs com o mesmo `issue: N` (ex.: uma spec copiada) viram aviso de estrutura nas duas, com "Desligar desta spec"; a sincronização (R11–R15) não roda para nenhuma das duas até resolver.
+  - O app nunca troca o `issue:` de uma spec sozinho.
+
+### Estado da issue
+
+- R18 · **Estado detalhado.** A conferência de estado da SPEC-074 R9 (uma consulta só por workspace, ao abrir o Quadro e a cada 10 minutos) passa a trazer, além de aberta ou fechada, o motivo e quem fechou. Cada issue ligada fica num destes estados:
+  - **Aberta** (inclui a reaberta, com "reaberta em 12/12" na dica).
+  - **Em PR:** aberta, com um PR ou MR aberto que leva `Closes #N` ("em PR #480").
+  - **Concluída por merge:** fechada por um PR ou MR mergeado ("#480 mergeado").
+  - **Concluída:** fechada como concluída, sem PR (à mão ou por commit).
+  - **Cancelada:** fechada como "não planejada".
+  - **Duplicada:** fechada como duplicada ("duplicada de #452").
+  - Mais os dois estados do app: **Criando** e **Não criada** (R6).
+- R19 · **De onde vem cada estado.**
+  - **GitHub:** pelo GraphQL que já existe, com `stateReason` (`COMPLETED`, `NOT_PLANNED`, `DUPLICATE`, `REOPENED`), o `closer` do último evento de fechamento (PR mergeado ou commit) e os PRs abertos que referenciam a issue para fechar.
+  - **GitLab:** pelo `glab api`, com `state`, `closed_by` (os MRs que fecharam) e os MRs abertos ligados. O GitLab não guarda o motivo do fechamento: uma issue fechada sem MR é **Concluída**, a não ser que tenha uma das labels de `issues.labels-cancelada` (padrão `[wontfix, "won't fix", cancelada]`), que a marca como **Cancelada**. Duplicada vem do `/duplicate` (a nota de sistema "marked as duplicate of #N").
+  - Uma consulta que falha mantém o último estado conhecido, com "conferido há 2 h" na dica.
+- R20 · **Onde aparece.**
+  - O selo `#N` (Bandeja, Quadro, lista e cabeçalho da Specs) ganha o ícone e o texto do estado, não só a cor: "#474 · aberta", "#474 · em PR #480", "#474 · #480 mergeado", "#474 · cancelada". A dica diz a data e quem fechou.
+  - A lista da tela Specs ganha o filtro **Issue**: aberta, em PR, concluída, cancelada ou duplicada, sem issue, e não criada. A contagem de cada uma aparece no filtro.
+- R21 · **Spec e issue que não combinam.** Como na SPEC-074 R9, nada se move sozinho. O app só mostra um aviso na spec quando o estado dela e o da issue não combinam:
+  - issue **cancelada** ou **duplicada** com a spec ainda em andamento: "A issue foi cancelada. Arquivar a spec?";
+  - spec **concluída** e issue **aberta** há mais de um dia depois do merge: "O PR não fechou a issue. Fechar #474?", que fecha como concluída;
+  - issue **concluída** sem PR com a spec sem PR: "A issue foi fechada fora do app."
+
 ## Decisões
 
 - P1 · **Disparo.** **Decidido (05/12):** configurável por projeto, com `automatico`, `perguntar` e `desligado`; padrão `perguntar`.
@@ -97,6 +119,7 @@ As telas não podem depender de uma ferramenta nem de um agente. Hoje o desenho 
 - P8 · **Corpo editado à mão.** **Decidido (05/12):** não sobrescrever; comentar o resumo das mudanças (R11). A seção `## Telas` e os links continuam sendo trocados (R12, R13).
 - P9 · **Onde mora a configuração.** **Decidido (05/12):** no `config.yml`, versionado com o repositório, como o resto de `issues:`.
 - P10 · **Commitar os PNGs gerados.** **Decidido (05/12):** sim, na branch da spec, para a URL fixada no SHA funcionar igual no GitHub e no GitLab (R10).
+- P11 · **Estado da issue no app.** **Decidido (05/12):** sem aba nova de issues; o estado detalhado (aberta, em PR, concluída por merge, concluída, cancelada, duplicada) aparece no selo e num filtro da lista de Specs (R18–R21).
 
 ## Perguntas em aberto
 
@@ -119,15 +142,15 @@ Nenhuma.
 - **Telas:** `lib/features/issues/issue_screens.dart` lista as telas (seção `## Telas` ou a pasta), renderiza os HTMLs com o `PrototypeThumbnails` (SPEC-022) a 1440×900 em `docs/mockups/spec-NNN/telas/` e monta as URLs fixadas no SHA para cada hospedagem.
 - **Editar o corpo:** no GitHub pelo `gh api -X PATCH repos/…/issues/N -F body=@arquivo`, porque o `gh issue edit` falha em repositórios com Projects classic; no GitLab pelo `glab issue update`.
 - **Sincronização:** `lib/features/issues/issue_sync.dart`, disparado pelo salvamento da spec e pelo watcher de arquivos, com debounce (R13).
-- **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas` e `atualizar-corpo`; a seção Issues da Configuração do projeto mostra os campos.
-- **Mock:** [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1) (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, e os comentários "Spec atualizada" e "Telas atualizadas". Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
+- **Configuração:** `IssuesConfig` em `lib/features/project/project_config.dart` ganha `criar-ao-criar-spec`, `milestone-da-versao`, `labels`, `labels-por-tipo`, `telas`, `commitar-telas`, `atualizar-corpo` e `labels-cancelada`; a seção Issues da Configuração do projeto mostra os campos.
+- **Mock:** [canvas no Claude Design](https://claude.ai/artifact/CWe9VULNrhk3PLsu9Mrxa1) (artefato do tipo Design, no Claude) com as telas: Nova spec com a caixa (perguntar e automático), cabeçalho com a issue criando / criada / falhou, Configuração › Issues com os campos novos, a issue no GitHub e no GitLab com milestone, labels e `## Telas`, os comentários "Spec atualizada" e "Telas atualizadas", e a lista de Specs com o filtro Issue e os estados no selo. Depois de validado, os PNGs e o HTML exportado ficam em `docs/mockups/spec-116/`, e são o primeiro uso de R10.
 
 ## Tarefas
 
 - T1 · **Cliente GitLab e interface** (R1–R3): `IssueHostClient`, `GitlabIssues` pelo `glab`, diagnóstico sem o caso "GitLab ainda não", import, estado, `Closes #N` no MR e comentário. Verificar: testes dos dois clientes com `run` falso e da disponibilidade.
 - T2 · **Configuração e Nova spec** (R4–R6, R16, R17): chaves novas no `config.yml`, seção Issues, caixa e resumo no rodapé, criação em segundo plano e aviso de falha. Verificar: testes do config, de widget da Nova spec nos três modos e da falha.
 - T3 · **Corpo, milestone, labels e telas** (R7–R10). Verificar: testes de montagem do corpo no formato do projeto (com a SPEC-115 como fixture), da escolha das telas (seção `## Telas` e pasta), da renderização de HTML com CSS relativo, das URLs fixadas no SHA (GitHub e GitLab) e da criação de milestone e label.
-- T4 · **Sincronização** (R11–R15). Verificar: testes das telas que chegam depois, do debounce, da detecção de edição manual, da troca de links depois do merge e do resumo por ID.
+- T4 · **Sincronização e estado** (R11–R15, R18–R21): os estados detalhados no GitHub e no GitLab, o selo, o filtro da lista e os avisos de divergência. Verificar: testes da leitura dos estados (GraphQL e `glab`, inclusive a label de cancelada), do filtro, das telas que chegam depois, do debounce, da detecção de edição manual, da troca de links depois do merge e do resumo por ID.
 - T5 · **Ponta a ponta** no app compilado, com um repositório de teste no GitHub e outro no GitLab, e o guia de uso. Verificar: prints e relatório.
 
 ## Critérios de aceite
@@ -141,4 +164,5 @@ Nenhuma.
 - [ ] Nenhuma issue é criada sem spec; uma spec nunca ganha duas issues, nem com duas criações ao mesmo tempo ou depois de uma falha ao gravar o `issue:`.
 - [ ] Depois do merge, o `Arquivo:` e as telas apontam para a branch padrão.
 - [ ] Sem `gh`/`glab`, sem login ou sem rede, a spec é criada e o aviso oferece "Tentar de novo".
+- [ ] O selo e o filtro da lista distinguem aberta, em PR, concluída por merge, concluída, cancelada e duplicada, no GitHub e no GitLab; uma issue cancelada mostra o aviso na spec, sem mover nada.
 - [ ] Com `atualizar-corpo: true`, mudar a spec atualiza o corpo e comenta o resumo; um corpo editado à mão não é sobrescrito.
