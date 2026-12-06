@@ -627,10 +627,22 @@ class IssueSync {
 
   /// Gives the sync the requirements of the body just created, so the
   /// first update can say what changed (T2 calls it after the creation).
-  Future<void> seed(Spec spec, String text, {String? linkRef}) => _store(
-    spec.id,
-    _record(spec.id).copyWith(reqs: requirementBlocks(text), linkRef: linkRef),
-  );
+  ///
+  /// The issue was just made from [text]: the save that wrote `issue: N`
+  /// changes nothing on it, so "Atualizar a issue" goes away and no update
+  /// waits.
+  Future<void> seed(Spec spec, String text, {String? linkRef}) {
+    _timers.remove(spec.id)?.cancel();
+    _triggers.remove(spec.id);
+    return _store(
+      spec.id,
+      _record(spec.id).copyWith(
+        reqs: requirementBlocks(text),
+        linkRef: linkRef,
+        pending: false,
+      ),
+    );
+  }
 
   Future<IssueSyncResult> run(int specId, Set<IssueSyncTrigger> triggers) =>
       _running[specId] ??= _run(specId, triggers).whenComplete(() {

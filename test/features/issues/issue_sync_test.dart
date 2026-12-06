@@ -313,6 +313,26 @@ void main() {
       );
     });
 
+    test('the save that writes issue: N does not offer "Atualizar a issue" '
+        'nor wait for an update (R11)', () async {
+      await setUpWith(updateBody: false);
+      final sync = c.read(issueSyncProvider);
+      final ws = (await c
+          .read(workspacesRepoProvider)
+          .getById(spec.workspaceId))!;
+      await sync.specSaved(ws, spec);
+      expect(c.read(issueSyncRecordProvider(spec.id)).pending, isTrue);
+      await sync.seed(spec, specText());
+      expect(c.read(issueSyncRecordProvider(spec.id)).pending, isFalse);
+
+      File('${root.path}/.promptorium/config.yml')
+          .writeAsStringSync('issues:\n  atualizar-corpo: true\n');
+      await sync.specSaved(ws, spec);
+      expect(sync.scheduled(spec.id), isTrue);
+      await sync.seed(spec, specText());
+      expect(sync.scheduled(spec.id), isFalse);
+    });
+
     test('without the opt-in a save only offers "Atualizar a issue"; the '
         'button does the same on demand', () async {
       await setUpWith(updateBody: false);
