@@ -23,7 +23,7 @@ final _duplicateNote = RegExp(
   caseSensitive: false,
 );
 
-class GlabIssues implements IssueHostClient {
+class GlabIssues implements IssueHostClient, IssueCloser {
   GlabIssues(this.glab, {required this.repo});
 
   final GlabCli glab;
@@ -217,6 +217,15 @@ class GlabIssues implements IssueHostClient {
       'description=@$path',
     ]),
   );
+
+  /// Closes [number] (SPEC-116 R21, "Fechar #N").
+  @override
+  Future<void> close(int number) => glab.api('$_project/issues/$number', [
+    '-X',
+    'PUT',
+    '-f',
+    'state_event=close',
+  ]);
 
   /// A new note on [number]; returns its id.
   @override

@@ -16,6 +16,7 @@ import 'issue_availability.dart';
 import '../specs/prototype/prototype_thumbnails.dart';
 import 'issue_create.dart';
 import 'issue_screens.dart';
+import 'issue_sync.dart' show issueSyncProvider;
 
 /// SPEC-116 T2 · the issue of a new spec (R5, R6, R16, R17).
 ///
@@ -314,24 +315,36 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
                   p.join(ws.path, 'docs', 'mockups', spec.code.toLowerCase()),
                 );
                 if (!dir.existsSync()) return null;
-                final result = await IssueScreens(
-                  thumbnails: ref.read(prototypeThumbnailsProvider),
-                  git: GitIssueScreensGit(
-                    git,
-                    branch: specBranch,
-                    trailer: 'Promptorium-Agente: app · ${spec.code} R10',
-                  ),
-                ).build(
-                  repoRoot: ws.path,
-                  specPath: spec.path,
-                  specText: text,
-                  client: client,
-                  config: config.issues,
-                );
+                final result =
+                    await IssueScreens(
+                      thumbnails: ref.read(prototypeThumbnailsProvider),
+                      git: GitIssueScreensGit(
+                        git,
+                        branch: specBranch,
+                        trailer: 'Promptorium-Agente: app · ${spec.code} R10',
+                      ),
+                    ).build(
+                      repoRoot: ws.path,
+                      specPath: spec.path,
+                      specText: text,
+                      client: client,
+                      config: config.issues,
+                    );
                 return result.section;
               },
       );
       _set(spec.id, null);
+      // SPEC-116 R14: the baseline of the first "Spec atualizada".
+      try {
+        final text = await ref.read(specServiceProvider).read(ws, spec);
+        if (text != null) {
+          await ref
+              .read(issueSyncProvider)
+              .seed(spec, text, linkRef: specBranch);
+        }
+      } catch (e) {
+        debugPrint('Base da sincronização de ${spec.code}: $e');
+      }
       return n;
     } catch (e) {
       debugPrint('Issue de ${spec.code}: $e');

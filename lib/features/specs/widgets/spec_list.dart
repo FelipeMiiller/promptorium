@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/db/app_database.dart';
 import '../../../ui/theme/tokens.dart';
@@ -6,6 +7,9 @@ import '../../../ui/widgets/app_pressable.dart';
 import '../../board/board_rules.dart';
 import '../../sessions/widgets/session_style.dart';
 import '../spec_file.dart';
+import '../../issues/issue_creation_state.dart';
+import '../../issues/issue_filter.dart';
+import '../../issues/issue_status_cache.dart';
 import '../../issues/widgets/issue_badge.dart';
 import 'agent_origin.dart' show AgentCreatedChip;
 
@@ -42,7 +46,7 @@ String specStepsMeta(Spec spec, List<SpecStep> rows) {
 }
 
 /// Left column of the Specs screen.
-class SpecList extends StatelessWidget {
+class SpecList extends ConsumerStatefulWidget {
   const SpecList({
     super.key,
     required this.specs,
@@ -67,7 +71,44 @@ class SpecList extends StatelessWidget {
   final ValueChanged<Spec> onSelect;
 
   @override
+  ConsumerState<SpecList> createState() => _SpecListState();
+}
+
+class _SpecListState extends ConsumerState<SpecList> {
+  /// SPEC-116 R20: the "Issue" filter.
+  IssueFilter _issueFilter = IssueFilter.all;
+
+  String get folder => widget.folder;
+  int get archived => widget.archived;
+  bool get showArchived => widget.showArchived;
+  VoidCallback? get onToggleArchived => widget.onToggleArchived;
+  int? get selectedId => widget.selectedId;
+  List<SpecStep> get stepRows => widget.stepRows;
+  ValueChanged<Spec> get onSelect => widget.onSelect;
+
+  @override
   Widget build(BuildContext context) {
+    final all = widget.specs;
+    final kinds = <int, IssueFilter?>{
+      for (final s in all)
+        s.id: issueFilterOf(
+          s,
+          ref.watch(issueStatusProvider(s.id)),
+          ref.watch(specIssueCreationProvider(s.id)),
+        ),
+    };
+    // Shown once some spec has (or failed to get) an issue.
+    final showFilter =
+        _issueFilter != IssueFilter.all ||
+        kinds.values.any((k) => k != null && k != IssueFilter.none);
+    final counts = issueFilterCounts(kinds.values);
+    final filter = showFilter ? _issueFilter : IssueFilter.all;
+    final specs = filter == IssueFilter.all
+        ? all
+        : [
+            for (final s in all)
+              if (kinds[s.id] == filter) s,
+          ];
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.panel,
@@ -102,12 +143,23 @@ class SpecList extends StatelessWidget {
               ],
             ),
           ),
+          if (showFilter)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: _IssueFilterBar(
+                selected: filter,
+                counts: counts,
+                onSelect: (f) => setState(() => _issueFilter = f),
+              ),
+            ),
           Expanded(
             child: specs.isEmpty
                 ? Padding(
                     padding: EdgeInsets.all(14),
                     child: Text(
-                      'Nenhuma spec em $folder/. Coloque arquivos nesta pasta ou use "Nova spec".',
+                      all.isNotEmpty
+                          ? 'Nenhuma spec com a issue ${filter.label.toLowerCase()}.'
+                          : 'Nenhuma spec em $folder/. Coloque arquivos nesta pasta ou use "Nova spec".',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -271,4 +323,103 @@ class _StatusText extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The "Issue" filter of the list (SPEC-116 R20, mock 7): one chip per
+/// state with its count.
+class _IssueFilterBar extends StatelessWidget {
+  const _IssueFilterBar({
+    required this.selected,
+    required this.counts,
+    required this.onSelect,
+  });
+
+  final IssueFilter selected;
+  final Map<IssueFilter, int> counts;
+  final ValueChanged<IssueFilter> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'Filtro da issue',
+    child: Wrap(
+      key: const ValueKey('issue-filter'),
+      spacing: 4,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(right: 2),
+          child: Text(
+            'ISSUE',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .6,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        for (final f in IssueFilter.values)
+          _IssueFilterChip(
+            filter: f,
+            count: counts[f] ?? 0,
+            on: f == selected,
+            onTap: () => onSelect(f),
+          ),
+      ],
+    ),
+  );
+}
+
+class _IssueFilterChip extends StatelessWidget {
+  const _IssueFilterChip({
+    required this.filter,
+    required this.count,
+    required this.on,
+    required this.onTap,
+  });
+
+  final IssueFilter filter;
+  final int count;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = on ? AppColors.amber : const Color(0xFFC9CED8);
+    return Semantics(
+      button: true,
+      selected: on,
+      label: '${filter.label}, $count',
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('issue-filter-${filter.name}'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: on ? const Color(0xFF241E12) : const Color(0xFF1A1E26),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: on ? AppColors.amber : const Color(0xFF3A4250),
+            ),
+          ),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: filter.label),
+                TextSpan(
+                  text: ' $count',
+                  style: const TextStyle(color: Color(0xFFA0A8B6)),
+                ),
+              ],
+            ),
+            style: TextStyle(fontSize: 11, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
 }

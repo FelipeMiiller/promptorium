@@ -224,7 +224,7 @@ Future<T> withTempBody<T>(
   }
 }
 
-class GhIssues implements IssueHostClient {
+class GhIssues implements IssueHostClient, IssueCloser {
   GhIssues(this.gh, {required this.repo, this.hostname = 'github.com'});
 
   final GhCli gh;
@@ -675,6 +675,20 @@ class GhIssues implements IssueHostClient {
     if (id == null) throw const GhException('resposta inválida do gh api');
     return id;
   }
+
+  /// Closes [number] as completed (SPEC-116 R21, "Fechar #N").
+  @override
+  Future<void> close(int number) => gh.gh(
+    _api([
+      '-X',
+      'PATCH',
+      'repos/$repo/issues/$number',
+      '-f',
+      'state=closed',
+      '-f',
+      'state_reason=completed',
+    ]),
+  );
 
   /// Replaces the body of [number] (SPEC-116 R11) with
   /// `gh api -X PATCH repos/o/r/issues/N -F body=@file`: `gh issue edit`
