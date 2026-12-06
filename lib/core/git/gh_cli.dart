@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../process/process_runner.dart';
+import 'issue_host.dart' show IssueHostException;
 
 /// Runs a short command in a folder (same shape as the Review's
 /// `CommandRunner`, so a fake of one serves the other). Injected so tests
@@ -31,9 +32,10 @@ Future<ProcessResult> _defaultCli(
 final cliRunnerProvider = Provider<CliRunner>((ref) => _defaultCli);
 
 /// A `gh` command that failed (non-zero exit, `gh` missing, bad JSON).
-class GhException implements Exception {
+class GhException implements IssueHostException {
   const GhException(this.message, {this.arguments = const [], this.stderr});
 
+  @override
   final String message;
   final List<String> arguments;
   final String? stderr;

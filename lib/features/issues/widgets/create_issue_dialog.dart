@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/git/gh_cli.dart';
 import '../../../core/git/gh_issues.dart';
+import '../../../core/git/issue_host.dart' show IssueHostClient;
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../../ui/widgets/app_dialog.dart';
@@ -14,9 +14,9 @@ import '../../specs/spec_service.dart';
 import '../issue_availability.dart';
 import '../issue_create.dart';
 
-/// "Criar issue no GitHub" (SPEC-074 R11): the title and the text already
-/// put together from the spec, with optional labels, milestone and
-/// assignee. The spec gets `issue: N` only after the issue exists.
+/// "Criar issue no GitHub|GitLab" (SPEC-074 R11, SPEC-116 R2): the title
+/// and the text already put together from the spec, with optional labels,
+/// milestone and assignee. The spec gets `issue: N` only after the issue exists.
 
 /// Opens the dialog for [spec]; a notice says the number at the end.
 Future<int?> showCreateIssueDialog(
@@ -82,7 +82,7 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
   List<GhLabel> _labelOptions = const [];
   List<String> _milestoneOptions = const [];
   List<String> _people = const [];
-  GhIssues? _client;
+  IssueHostClient? _client;
   bool _creating = false;
   String? _error;
 
@@ -101,13 +101,8 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
   }
 
   Future<void> _load() async {
-    final root = widget.workspace.path;
-    final a = await ref.read(issueAvailabilityProvider(root).future);
-    if (!mounted || !a.available || a.repo == null) return;
-    final client = GhIssues(
-      ref.read(ghCliFactoryProvider)(root),
-      repo: a.repo!,
-    );
+    final (client, _) = await issueClientOfWidget(ref, widget.workspace);
+    if (!mounted || client == null) return;
     setState(() => _client = client);
     unawaited(
       client.labels().then(
@@ -193,9 +188,9 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                         children: [
                           Semantics(
                             header: true,
-                            child: const Text(
-                              'Criar issue no GitHub',
-                              style: TextStyle(
+                            child: Text(
+                              'Criar issue no ${a?.hostLabel ?? 'GitHub'}',
+                              style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -235,7 +230,7 @@ class _CreateIssueDialogState extends ConsumerState<CreateIssueDialog> {
                     children: [
                       if (unavailable) ...[
                         Text(
-                          a.reason ?? 'GitHub indisponível.',
+                          a.reason ?? '${a.hostLabel} indisponível.',
                           key: const ValueKey('create-issue-unavailable'),
                           style: const TextStyle(
                             fontSize: 12.5,
