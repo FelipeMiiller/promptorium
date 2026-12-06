@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/git/issue_host.dart' show IssueHostKind;
 import '../../../data/providers.dart';
 import '../../../ui/theme/tokens.dart';
 import '../../agents/widgets/agent_style.dart' show ToggleBox;
@@ -232,6 +233,7 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
   Widget build(BuildContext context) {
     final a = ref.watch(issueAvailabilityProvider(widget.workspace.path)).value;
     final mode = _v.createOnNewSpec;
+    final request = (a?.host ?? IssueHostKind.github).changeRequest;
     return Container(
       key: const ValueKey('config-issues-group'),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -507,8 +509,9 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
           const Divider(height: 24),
           _switch(
             'closes',
-            'Closes #N no PR da spec',
-            'O PR de uma spec com issue: N fecha a issue no merge.',
+            // PR on GitHub, MR on GitLab.
+            'Closes #N no $request da spec',
+            'O $request de uma spec com issue: N fecha a issue no merge.',
             _v.closesInPr,
             (v) => _v.copyWith(closesInPr: v),
           ),
