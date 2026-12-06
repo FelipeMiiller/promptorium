@@ -338,7 +338,18 @@ class IssuesConfig {
     this.closesInPr = true,
     this.commentProgress = false,
     this.checkClosed = true,
+    this.createOnNewSpec = IssueCreateMode.ask,
+    this.milestoneFromVersion = true,
+    this.labels = defaultLabels,
+    this.labelsByType = const {},
+    this.screens = true,
+    this.commitScreens = true,
+    this.updateBody = false,
+    this.cancelledLabels = defaultCancelledLabels,
   });
+
+  static const defaultLabels = ['enhancement'];
+  static const defaultCancelledLabels = ['wontfix', "won't fix", 'cancelada'];
 
   /// `closes-no-pr`: the PR of a linked spec carries `Closes #N` (R8); off,
   /// only `Issue: #N`.
@@ -351,16 +362,67 @@ class IssuesConfig {
   /// `conferir-fechadas`: the state of the linked issues is checked (R9).
   final bool checkClosed;
 
+  /// SPEC-116 R4 · `criar-ao-criar-spec`: automatico | perguntar | desligado.
+  final IssueCreateMode createOnNewSpec;
+
+  /// SPEC-116 R8 · `milestone-da-versao`: the issue goes to the milestone
+  /// named after the spec's `versao:` (created when missing).
+  final bool milestoneFromVersion;
+
+  /// SPEC-116 R9 · `labels`: labels of every new issue.
+  final List<String> labels;
+
+  /// SPEC-116 R9 · `labels-por-tipo`: the spec's `tipo:` → labels used in
+  /// place of [labels] (`correcao: [bug]`).
+  final Map<String, List<String>> labelsByType;
+
+  /// SPEC-116 R10 · `telas`: the issue carries the `## Telas` section.
+  final bool screens;
+
+  /// SPEC-116 R10 · `commitar-telas`: PNGs rendered from HTML are committed
+  /// on the spec branch.
+  final bool commitScreens;
+
+  /// SPEC-116 R11 · `atualizar-corpo`: the body follows the spec (opt-in).
+  final bool updateBody;
+
+  /// SPEC-116 R19 · `labels-cancelada`: on GitLab, an issue closed without
+  /// MR carrying one of these labels counts as cancelled.
+  final List<String> cancelledLabels;
+
+  /// The labels of a new issue for a spec of [tipo] (R9).
+  List<String> labelsFor(String? tipo) {
+    final t = tipo?.trim().toLowerCase();
+    final byType = t == null ? null : labelsByType[t];
+    return byType ?? labels;
+  }
+
   bool get isDefault => this == const IssuesConfig();
 
   IssuesConfig copyWith({
     bool? closesInPr,
     bool? commentProgress,
     bool? checkClosed,
+    IssueCreateMode? createOnNewSpec,
+    bool? milestoneFromVersion,
+    List<String>? labels,
+    Map<String, List<String>>? labelsByType,
+    bool? screens,
+    bool? commitScreens,
+    bool? updateBody,
+    List<String>? cancelledLabels,
   }) => IssuesConfig(
     closesInPr: closesInPr ?? this.closesInPr,
     commentProgress: commentProgress ?? this.commentProgress,
     checkClosed: checkClosed ?? this.checkClosed,
+    createOnNewSpec: createOnNewSpec ?? this.createOnNewSpec,
+    milestoneFromVersion: milestoneFromVersion ?? this.milestoneFromVersion,
+    labels: labels ?? this.labels,
+    labelsByType: labelsByType ?? this.labelsByType,
+    screens: screens ?? this.screens,
+    commitScreens: commitScreens ?? this.commitScreens,
+    updateBody: updateBody ?? this.updateBody,
+    cancelledLabels: cancelledLabels ?? this.cancelledLabels,
   );
 
   @override
@@ -368,10 +430,58 @@ class IssuesConfig {
       other is IssuesConfig &&
       other.closesInPr == closesInPr &&
       other.commentProgress == commentProgress &&
-      other.checkClosed == checkClosed;
+      other.checkClosed == checkClosed &&
+      other.createOnNewSpec == createOnNewSpec &&
+      other.milestoneFromVersion == milestoneFromVersion &&
+      listEquals(other.labels, labels) &&
+      _mapEquals(other.labelsByType, labelsByType) &&
+      other.screens == screens &&
+      other.commitScreens == commitScreens &&
+      other.updateBody == updateBody &&
+      listEquals(other.cancelledLabels, cancelledLabels);
+
+  static bool _mapEquals(
+    Map<String, List<String>> a,
+    Map<String, List<String>> b,
+  ) =>
+      a.length == b.length &&
+      a.entries.every((e) => listEquals(b[e.key], e.value));
 
   @override
-  int get hashCode => Object.hash(closesInPr, commentProgress, checkClosed);
+  int get hashCode => Object.hash(
+    closesInPr,
+    commentProgress,
+    checkClosed,
+    createOnNewSpec,
+    milestoneFromVersion,
+    Object.hashAll(labels),
+    Object.hashAll(labelsByType.keys),
+    screens,
+    commitScreens,
+    updateBody,
+    Object.hashAll(cancelledLabels),
+  );
+}
+
+/// SPEC-116 R4 · when a new spec creates its issue.
+enum IssueCreateMode {
+  automatic('automatico', 'Automático'),
+  ask('perguntar', 'Perguntar'),
+  off('desligado', 'Desligado');
+
+  const IssueCreateMode(this.key, this.label);
+
+  /// Value in `config.yml`. Não renomear.
+  final String key;
+  final String label;
+
+  static IssueCreateMode? fromKey(String? key) {
+    final k = key?.trim().toLowerCase();
+    for (final m in values) {
+      if (m.key == k) return m;
+    }
+    return null;
+  }
 }
 
 /// `vibe:` of the config (SPEC-069): the folder of the VIBEs and the size
@@ -758,6 +868,23 @@ class ProjectConfig {
         commentProgress:
             boolean(iss['comentar-andamento']) ?? di.commentProgress,
         checkClosed: boolean(iss['conferir-fechadas']) ?? di.checkClosed,
+        createOnNewSpec:
+            IssueCreateMode.fromKey(str(iss['criar-ao-criar-spec'])) ??
+            di.createOnNewSpec,
+        milestoneFromVersion:
+            boolean(iss['milestone-da-versao']) ?? di.milestoneFromVersion,
+        labels: iss.containsKey('labels') ? strings(iss['labels']) : di.labels,
+        labelsByType: {
+          if (iss['labels-por-tipo'] case final Map m)
+            for (final e in m.entries)
+              if (str(e.key) case final k?) k.toLowerCase(): strings(e.value),
+        },
+        screens: boolean(iss['telas']) ?? di.screens,
+        commitScreens: boolean(iss['commitar-telas']) ?? di.commitScreens,
+        updateBody: boolean(iss['atualizar-corpo']) ?? di.updateBody,
+        cancelledLabels: iss.containsKey('labels-cancelada')
+            ? strings(iss['labels-cancelada'])
+            : di.cancelledLabels,
       ),
       vibe: VibeConfig(
         dir: vibeDir != null && validateSpecsDir(vibeDir) == null
@@ -957,7 +1084,20 @@ class ProjectConfig {
         ..writeln('issues:')
         ..writeln('  closes-no-pr: ${issues.closesInPr}')
         ..writeln('  comentar-andamento: ${issues.commentProgress}')
-        ..writeln('  conferir-fechadas: ${issues.checkClosed}');
+        ..writeln('  conferir-fechadas: ${issues.checkClosed}')
+        ..writeln('  criar-ao-criar-spec: ${issues.createOnNewSpec.key}')
+        ..writeln('  milestone-da-versao: ${issues.milestoneFromVersion}')
+        ..writeln('  labels: ${jsonEncode(issues.labels)}')
+        ..writeln('  telas: ${issues.screens}')
+        ..writeln('  commitar-telas: ${issues.commitScreens}')
+        ..writeln('  atualizar-corpo: ${issues.updateBody}')
+        ..writeln('  labels-cancelada: ${jsonEncode(issues.cancelledLabels)}');
+      if (issues.labelsByType.isNotEmpty) {
+        b.writeln('  labels-por-tipo:');
+        for (final e in issues.labelsByType.entries) {
+          b.writeln('    ${e.key}: ${jsonEncode(e.value)}');
+        }
+      }
     }
     if (secretIgnore.isNotEmpty) {
       b

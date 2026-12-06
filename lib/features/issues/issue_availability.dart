@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/git/gh_cli.dart';
 import '../../core/git/gh_issues.dart';
+import '../../core/git/issue_host.dart' show IssueHostClient, IssueHostKind;
 import '../../core/git/git_service.dart';
 import '../../data/db/app_database.dart' show Workspace;
 import '../project/project_config.dart';
@@ -33,6 +34,7 @@ class IssueAvailability {
     this.remote,
     this.defaultBranch,
     this.account,
+    this.host = IssueHostKind.github,
   }) : available = true,
        problem = null,
        reason = null,
@@ -44,12 +46,16 @@ class IssueAvailability {
     this.repo,
     this.remote,
     this.installUrl,
+    this.host,
   }) : available = false,
        defaultBranch = null,
        account = null;
 
   final bool available;
   final IssueProblem? problem;
+
+  /// SPEC-116 R1 · GitHub or GitLab; null when the host is unknown.
+  final IssueHostKind? host;
 
   /// The tooltip of the disabled button and the text of the dialog.
   final String? reason;
@@ -275,3 +281,26 @@ Future<(GhIssues?, IssueAvailability)> githubIssuesOf(
   if (!a.available || a.repo == null) return (null, a);
   return (GhIssues(ref.read(ghCliFactoryProvider)(ws.path), repo: a.repo!), a);
 }
+
+/// SPEC-116 · contrato: o cliente de issues do workspace, no GitHub ou no
+/// GitLab, com o diagnóstico; o cliente é null sem hospedagem (R1–R3).
+/// A T1 implementa o resolvedor de verdade; as outras tarefas chamam
+/// [issueClientOf] e, nos testes, sobrescrevem [issueClientResolverProvider].
+typedef IssueClientResolver =
+    Future<(IssueHostClient?, IssueAvailability)> Function(
+      Ref ref,
+      Workspace ws,
+    );
+
+final issueClientResolverProvider = Provider<IssueClientResolver>(
+  (ref) => (ref, ws) async {
+    final (_, a) = await githubIssuesOf(ref, ws);
+    // SPEC-116 T1: devolver GhIssues/GlabIssues como IssueHostClient.
+    return (null, a);
+  },
+);
+
+Future<(IssueHostClient?, IssueAvailability)> issueClientOf(
+  Ref ref,
+  Workspace ws,
+) => ref.read(issueClientResolverProvider)(ref, ws);

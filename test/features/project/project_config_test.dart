@@ -64,6 +64,45 @@ void main() {
     expect(ProjectConfig.parse(c.toYaml()), c);
   });
 
+  test('issues (SPEC-116): perguntar, milestone, [enhancement], telas e '
+      'commit ligados, corpo desligado por padrão; tudo faz round trip', () {
+    const d = IssuesConfig();
+    expect(d.createOnNewSpec, IssueCreateMode.ask);
+    expect(d.milestoneFromVersion, isTrue);
+    expect(d.labels, ['enhancement']);
+    expect(d.screens, isTrue);
+    expect(d.commitScreens, isTrue);
+    expect(d.updateBody, isFalse);
+    expect(d.cancelledLabels, contains('wontfix'));
+    final c = ProjectConfig.parse(
+      'issues:\n  criar-ao-criar-spec: automatico\n'
+      '  milestone-da-versao: nao\n  labels: [enhancement, spec]\n'
+      '  labels-por-tipo:\n    Correcao: [bug]\n  telas: false\n'
+      '  commitar-telas: false\n  atualizar-corpo: true\n'
+      '  labels-cancelada: [wontfix]\n',
+    );
+    final i = c.issues;
+    expect(i.createOnNewSpec, IssueCreateMode.automatic);
+    expect(i.milestoneFromVersion, isFalse);
+    expect(i.labels, ['enhancement', 'spec']);
+    expect(i.labelsFor('correcao'), ['bug']);
+    expect(i.labelsFor('recurso'), ['enhancement', 'spec']);
+    expect(i.labelsFor(null), ['enhancement', 'spec']);
+    expect(i.screens, isFalse);
+    expect(i.commitScreens, isFalse);
+    expect(i.updateBody, isTrue);
+    expect(i.cancelledLabels, ['wontfix']);
+    expect(ProjectConfig.parse(c.toYaml()), c);
+    expect(
+      ProjectConfig.parse('issues:\n  criar-ao-criar-spec: talvez\n')
+          .issues
+          .createOnNewSpec,
+      IssueCreateMode.ask,
+    );
+    expect(ProjectConfig.parse('issues:\n  labels: []\n').issues.labels,
+        isEmpty);
+  });
+
   test('git: marcar-commits-de-agente (SPEC-048 R1): off by default, '
       'round trip, other keys kept', () {
     expect(const ProjectConfig().git.markAgentCommits, isFalse);
