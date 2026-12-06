@@ -24,6 +24,7 @@ class IssueBodyContext {
     required this.screens,
     this.sha,
     this.renderedScreens = const {},
+    this.fileOnRemote = true,
   });
 
   final Spec spec;
@@ -44,6 +45,10 @@ class IssueBodyContext {
 
   /// PNGs rendered from HTML screens (`…/telas/<name>.png`) on the remote.
   final Set<String> renderedScreens;
+
+  /// Whether the spec file is on the remote: false keeps `Arquivo:` as
+  /// plain text, since the link would 404 (R7).
+  final bool fileOnRemote;
 }
 
 abstract class IssueBodyComposer {
@@ -104,6 +109,7 @@ class DefaultIssueBodyComposer extends IssueBodyComposer {
         client: c.client,
         ref: c.ref,
         screens: c.screens.isEmpty ? null : screensSection(c),
+        linkFile: c.fileOnRemote,
       ),
     );
   }

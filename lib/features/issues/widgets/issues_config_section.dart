@@ -355,7 +355,11 @@ class _IssuesConfigSectionState extends ConsumerState<IssuesConfigSection> {
                     child: _check(
                       'commit-screens',
                       'Commitar as telas geradas',
-                      const TextSpan(text: 'PNG do HTML na branch da spec'),
+                      const TextSpan(
+                        text:
+                            'PNG do HTML e o arquivo da spec, na branch da '
+                            'spec (nunca na padrão)',
+                      ),
                       _v.commitScreens,
                       (v) => _v.copyWith(commitScreens: v),
                     ),

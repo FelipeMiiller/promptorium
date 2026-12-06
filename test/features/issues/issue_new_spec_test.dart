@@ -10,7 +10,10 @@ import 'package:promptorium/core/git/issue_host.dart';
 import 'package:promptorium/data/providers.dart';
 import 'package:promptorium/data/repos/specs_repo.dart';
 import 'package:promptorium/features/issues/issue_availability.dart';
+import 'package:promptorium/features/issues/issue_body.dart';
 import 'package:promptorium/features/issues/issue_new_spec.dart';
+import 'package:promptorium/features/issues/issue_screens.dart'
+    show IssueScreensGit;
 import 'package:promptorium/features/project/project_config.dart';
 import 'package:promptorium/features/specs/spec_service.dart';
 
@@ -155,6 +158,165 @@ void main() {
     expect(host.markerSearches, [const SpecIssueMarker('SPEC-117').searchKey]);
     expect(host.created.keys, [470]);
     expect(issueInFile(), 470);
+  });
+
+  group('the spec file and Arquivo: (R7, T6)', () {
+    test('not on the remote: Arquivo: is the plain path', () async {
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        ref: 'spec/117-raiz',
+        fileLinked: false,
+      );
+      final body = host.created[474]!.body;
+      expect(body, contains('Arquivo: `specs/SPEC-117-raiz.md`'));
+      expect(body, isNot(contains('/blob/')));
+    });
+
+    test('on the remote: Arquivo: links the file on the branch', () async {
+      await createIssueForNewSpec(
+        client: host,
+        service: service,
+        repo: repo,
+        ws: ws,
+        spec: spec,
+        config: config,
+        ref: 'spec/117-raiz',
+      );
+      expect(
+        host.created[474]!.body,
+        contains(
+          'Arquivo: [`specs/SPEC-117-raiz.md`]'
+          '(https://github.com/ana-souza/calculadora/blob/spec/117-raiz/'
+          'specs/SPEC-117-raiz.md)',
+        ),
+      );
+    });
+
+    test('commitar-telas on, off the default branch: only the spec file is '
+        'committed and pushed', () async {
+      final git = _FakeScreensGit();
+      final ok = await publishSpecFileForIssue(
+        git: git,
+        specPath: 'specs/SPEC-117-raiz.md',
+        specId: 'SPEC-117',
+        config: config,
+        branch: 'spec/117-raiz',
+        defaultBranch: 'main',
+      );
+      expect(ok, isTrue);
+      expect(git.commits.single.$1, ['specs/SPEC-117-raiz.md']);
+      expect(git.commits.single.$2, 'docs(spec): SPEC-117 para a issue');
+    });
+
+    test('on the default branch nothing is committed: linked only when the '
+        'remote already has the file', () async {
+      for (final branch in ['main', 'master', 'trunk']) {
+        final git = _FakeScreensGit()..remoteFiles = {};
+        final ok = await publishSpecFileForIssue(
+          git: git,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: branch,
+          defaultBranch: 'trunk',
+        );
+        expect(ok, isFalse, reason: branch);
+        expect(git.commits, isEmpty, reason: branch);
+      }
+      final pushed = _FakeScreensGit()
+        ..remoteFiles = {'specs/SPEC-117-raiz.md'};
+      expect(
+        await publishSpecFileForIssue(
+          git: pushed,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: 'main',
+          defaultBranch: 'main',
+        ),
+        isTrue,
+      );
+      expect(pushed.commits, isEmpty);
+    });
+
+    test('commitar-telas off, or a push that fails: no link until the remote '
+        'has it', () async {
+      final off = _FakeScreensGit()..remoteFiles = {};
+      expect(
+        await publishSpecFileForIssue(
+          git: off,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config.copyWith(commitScreens: false),
+          branch: 'spec/117-raiz',
+          defaultBranch: 'main',
+        ),
+        isFalse,
+      );
+      expect(off.commits, isEmpty);
+      final failing = _FakeScreensGit()
+        ..remoteFiles = {}
+        ..pushError = true;
+      expect(
+        await publishSpecFileForIssue(
+          git: failing,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+          branch: 'spec/117-raiz',
+          defaultBranch: 'main',
+        ),
+        isFalse,
+      );
+      expect(
+        await publishSpecFileForIssue(
+          git: null,
+          specPath: 'specs/SPEC-117-raiz.md',
+          specId: 'SPEC-117',
+          config: config,
+        ),
+        isFalse,
+      );
+    });
+
+    test('linkIssueSpecFile swaps only the plain line of that path', () {
+      const plain = 'Resumo.\n\nArquivo: `specs/SPEC-117-raiz.md`  \nCanvas: x';
+      final linked = linkIssueSpecFile(
+        plain,
+        path: 'specs/SPEC-117-raiz.md',
+        client: host,
+        ref: 'spec/117-raiz',
+      );
+      expect(
+        linked,
+        'Resumo.\n\nArquivo: [`specs/SPEC-117-raiz.md`](https://github.com/'
+        'ana-souza/calculadora/blob/spec/117-raiz/specs/SPEC-117-raiz.md)  \n'
+        'Canvas: x',
+      );
+      expect(
+        linkIssueSpecFile(
+          linked,
+          path: 'specs/SPEC-117-raiz.md',
+          client: host,
+          ref: 'outra',
+        ),
+        linked,
+      );
+      expect(
+        linkIssueSpecFile(
+          plain,
+          path: 'specs/SPEC-118.md',
+          client: host,
+          ref: 'x',
+        ),
+        plain,
+      );
+    });
   });
 
   test('a missing CLI says "não está instalado" (R3, T6)', () {
@@ -338,6 +500,29 @@ class _MissingHost extends FakeIssueHost {
     stderr: 'gh: command not found',
     cliMissing: true,
   );
+}
+
+/// [IssueScreensGit] in memory: the commits asked for and the files of the
+/// remote branch.
+class _FakeScreensGit implements IssueScreensGit {
+  final commits = <(List<String>, String)>[];
+  Set<String> remoteFiles = {};
+  bool pushError = false;
+
+  @override
+  Future<String> commitAndPush(List<String> paths, String message) async {
+    if (pushError) throw Exception('push recusado');
+    commits.add((paths, message));
+    remoteFiles.addAll(paths);
+    return 'sha1';
+  }
+
+  @override
+  Future<String?> remoteSha() async => 'sha1';
+
+  @override
+  Future<bool> existsAt(String sha, String path) async =>
+      remoteFiles.contains(path);
 }
 
 /// A host whose creation fails like `gh`: message plus stderr.

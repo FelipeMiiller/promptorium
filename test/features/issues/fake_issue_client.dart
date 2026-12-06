@@ -84,8 +84,15 @@ class FakeProbe implements IssueRepoProbe {
   String? mergeSha;
   String? branch = 'spec/117-raiz';
 
+  /// The newest remote commit of one path, when it differs from [head]
+  /// (`null` value: the path is not on the remote).
+  Map<String, String?> heads = {};
+
   @override
-  Future<String?> remoteHead(List<String> paths) async => head;
+  Future<String?> remoteHead(List<String> paths) async =>
+      paths.length == 1 && heads.containsKey(paths.single)
+      ? heads[paths.single]
+      : head;
 
   @override
   Future<Map<String, String>> files(String sha, List<String> paths) async =>

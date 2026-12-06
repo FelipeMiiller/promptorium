@@ -14,6 +14,7 @@ import '../project/project_config.dart';
 import '../specs/prototype/prototype_thumbnails.dart';
 import '../specs/spec_service.dart';
 import 'issue_availability.dart';
+import 'issue_body.dart' show linkIssueSpecFile;
 import 'issue_screens.dart' show GitIssueScreensGit, issueScreensCommitMessage;
 import 'issue_state_watcher.dart' show issueStateWatcherProvider;
 import 'issue_sync_body.dart';
@@ -765,6 +766,10 @@ class IssueSync {
     final branchRef =
         spec.branch ?? await probe.currentBranch() ?? defaultBranch ?? 'main';
     final linkRef = mergeSha != null ? defaultBranch! : branchRef;
+    // R7 (T6): the spec file on some branch of the remote; until then
+    // `Arquivo:` is plain text.
+    final fileOnRemote =
+        mergeSha != null || await probe.remoteHead([spec.path]) != null;
     final ctx = IssueBodyContext(
       spec: spec,
       text: text,
@@ -776,6 +781,7 @@ class IssueSync {
         for (final f in files.keys)
           if (f.contains('/telas/') && f.endsWith('.png')) f,
       },
+      fileOnRemote: fileOnRemote,
     );
 
     // R12: new = not in the body yet; changed = another blob than sent.
@@ -823,6 +829,16 @@ class IssueSync {
       next = composer.replaceScreens(next, composer.screensSection(ctx));
       comments.add(
         screensUpdatedComment(newScreens, changedScreens, sha: head),
+      );
+    }
+    // R7 (T6): the spec file reached the remote: its plain path becomes the
+    // link. Never on a body edited by hand.
+    if (fileOnRemote && !handEdited) {
+      next = linkIssueSpecFile(
+        next,
+        path: spec.path,
+        client: client,
+        ref: linkRef,
       );
     }
     final switchLinks =

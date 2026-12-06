@@ -77,16 +77,50 @@ void resetIssueCreationMemory() {
   _unlinked.clear();
 }
 
-/// The body of the issue of a new spec: the text of [issueBodyFromSpec]
-/// with the hidden marker (R17), so a retry finds the issue.
-String newSpecIssueBody(
-  String text, {
-  required String path,
-  required String code,
-}) {
-  final body = issueBodyFromSpec(text, path: path);
-  if (SpecIssueMarker.parse(body) != null) return body;
-  return '$body\n\n${SpecIssueMarker(code).render()}';
+/// The commit of the spec file for its issue (R7, T6).
+String specFileCommitMessage(String specId) =>
+    'docs(spec): $specId para a issue';
+
+/// Whether [branch] is the default branch of the repository (or `main` /
+/// `master`, or unknown): the app never commits the spec file there.
+bool isDefaultBranch(String? branch, String? defaultBranch) =>
+    branch == null ||
+    branch == defaultBranch ||
+    branch == 'main' ||
+    branch == 'master';
+
+/// SPEC-116 R7 (T6) · puts the spec file on the remote before its issue is
+/// created, so the `Arquivo:` link opens. Returns whether the remote has it.
+///
+/// - With `commitar-telas` on and off the default branch: commits only the
+///   spec file ("docs(spec): SPEC-NNN para a issue") on the current branch
+///   and pushes it, as the screens are (R10). Nothing else is committed.
+/// - Otherwise (or when the commit or the push fails): true only when the
+///   remote branch already has the file. False makes `Arquivo:` plain text;
+///   the sync links it once the file reaches the remote.
+Future<bool> publishSpecFileForIssue({
+  required IssueScreensGit? git,
+  required String specPath,
+  required String specId,
+  required IssuesConfig config,
+  String? branch,
+  String? defaultBranch,
+}) async {
+  if (git == null) return false;
+  if (config.commitScreens && !isDefaultBranch(branch, defaultBranch)) {
+    try {
+      await git.commitAndPush([specPath], specFileCommitMessage(specId));
+      return true;
+    } catch (e) {
+      debugPrint('Arquivo de $specId para a issue: $e');
+    }
+  }
+  try {
+    final sha = await git.remoteSha();
+    return sha != null && await git.existsAt(sha, specPath);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Creates the issue of [spec] and only then writes `issue: N` (R6).
@@ -110,6 +144,7 @@ Future<int> createIssueForNewSpec({
   bool lookup = false,
   String? ref,
   Future<String?> Function(String specText)? screens,
+  bool fileLinked = true,
 }) {
   final key = issueCreationKey(ws, spec.code);
   final running = _inFlight[key];
@@ -125,6 +160,7 @@ Future<int> createIssueForNewSpec({
     lookup: lookup,
     ref: ref,
     screens: screens,
+    fileLinked: fileLinked,
   );
   _inFlight[key] = future;
   return future.whenComplete(() => _inFlight.remove(key));
@@ -141,6 +177,7 @@ Future<int> _create({
   required bool lookup,
   String? ref,
   Future<String?> Function(String specText)? screens,
+  bool fileLinked = true,
 }) async {
   Future<SpecDocument> read() async {
     final text = await service.read(ws, spec);
@@ -189,12 +226,11 @@ Future<int> _create({
       ref: ref ?? 'HEAD',
       screens: telas,
       config: config,
+      linkFile: fileLinked,
     );
     number = await client.create(
       title: draft.title,
-      body: SpecIssueMarker.parse(draft.body) != null
-          ? draft.body
-          : newSpecIssueBody(doc.text, path: spec.path, code: spec.code),
+      body: draft.body,
       labels: plan.labels,
       milestone: plan.milestone,
     );
@@ -300,6 +336,23 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
         branch = null;
       }
       final specBranch = branch;
+      final remote = availability.remote ?? 'origin';
+      // R7 (T6): the spec file on the remote first, so `Arquivo:` opens.
+      final fileLinked = await publishSpecFileForIssue(
+        git: specBranch == null
+            ? null
+            : GitIssueScreensGit(
+                git,
+                branch: specBranch,
+                remote: remote,
+                trailer: 'Promptorium-Agente: app · ${spec.code} R7',
+              ),
+        specPath: spec.path,
+        specId: spec.code,
+        config: config.issues,
+        branch: specBranch,
+        defaultBranch: availability.defaultBranch,
+      );
       final n = await createIssueForNewSpec(
         client: client,
         service: ref.read(specServiceProvider),
@@ -309,6 +362,7 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
         config: config.issues,
         lookup: retry,
         ref: specBranch,
+        fileLinked: fileLinked,
         screens: specBranch == null
             ? null
             : (text) async {
@@ -322,6 +376,7 @@ class IssueCreationController extends Notifier<Map<int, IssueCreationState>> {
                       git: GitIssueScreensGit(
                         git,
                         branch: specBranch,
+                        remote: remote,
                         trailer: 'Promptorium-Agente: app · ${spec.code} R10',
                       ),
                     ).build(

@@ -42,6 +42,8 @@ class IssueDraft {
 /// where `Arquivo:` points: the spec branch while the spec has not reached
 /// the default branch, then the default branch (R13). [screens] is the
 /// `## Telas` section (see `IssueScreens.build`), or null for none.
+/// [linkFile] false: the spec file is not on the remote yet, so `Arquivo:`
+/// carries the path as plain text (the sync links it later, R7).
 IssueDraft buildIssueDraft({
   required String specText,
   required String specPath,
@@ -49,6 +51,7 @@ IssueDraft buildIssueDraft({
   required String ref,
   String? screens,
   IssuesConfig config = const IssuesConfig(),
+  bool linkFile = true,
 }) {
   final doc = SpecDocument.parse(specText);
   final id = doc.id ?? _idFromPath(specPath) ?? 'SPEC';
@@ -64,6 +67,7 @@ IssueDraft buildIssueDraft({
       client: client,
       ref: ref,
       screens: config.screens ? screens : null,
+      linkFile: linkFile,
     ),
     labels: [
       for (final l in config.labelsFor(tipo == null ? null : '$tipo'))
@@ -105,22 +109,24 @@ Future<int> createIssueFromDraft(
 ///
 /// Without [client] (the old "Criar issue" dialog of SPEC-074) `Arquivo:`
 /// carries only the path. [ref] defaults to the spec branch name the caller
-/// knows; without it, `HEAD`.
+/// knows; without it, `HEAD`. [linkFile] false keeps the plain path even
+/// with a [client]: the file is not on the remote yet (R7).
 String issueBodyFromSpec(
   String text, {
   required String path,
   IssueHostClient? client,
   String? ref,
   String? screens,
+  bool linkFile = true,
 }) {
   final doc = SpecDocument.parse(text);
   final id = doc.id ?? _idFromPath(path) ?? 'SPEC';
   final summary = _firstParagraph(doc.objective);
   final canvas = specCanvasUrl(doc);
   final links = [
-    client == null
-        ? 'Arquivo: `$path`'
-        : 'Arquivo: [`$path`](${client.blobUrl(ref ?? 'HEAD', path)})',
+    client == null || !linkFile
+        ? issueFilePlainLine(path)
+        : issueFileLinkLine(path, client: client, ref: ref ?? 'HEAD'),
     if (canvas != null) 'Canvas: [Claude Design · $id]($canvas)',
   ].join('  \n');
 
@@ -144,6 +150,35 @@ String issueBodyFromSpec(
     if (telas != null && telas.isNotEmpty) telas,
   ].join('\n\n');
   return withIssueMarker(body, id);
+}
+
+/// `Arquivo: `path`` while the spec file is not on the remote (R7).
+String issueFilePlainLine(String path) => 'Arquivo: `$path`';
+
+/// `Arquivo:` with the link to the spec file at [ref] (R7, R13).
+String issueFileLinkLine(
+  String path, {
+  required IssueHostClient client,
+  required String ref,
+}) => 'Arquivo: [`$path`](${client.blobUrl(ref, path)})';
+
+/// [body] with the plain `Arquivo:` line of [path] turned into the link at
+/// [ref], once the file reached the remote (R7). A body without that exact
+/// line (already a link, or edited) comes back as it was.
+String linkIssueSpecFile(
+  String body, {
+  required String path,
+  required IssueHostClient client,
+  required String ref,
+}) {
+  final plain = RegExp(
+    '^${RegExp.escape(issueFilePlainLine(path))}(?=[ \t]*\r?\$)',
+    multiLine: true,
+  );
+  return body.replaceFirst(
+    plain,
+    issueFileLinkLine(path, client: client, ref: ref),
+  );
 }
 
 /// [body] (with or without a marker) ending with a fresh marker whose hash is
